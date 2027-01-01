@@ -1,0 +1,32 @@
+[Unit]
+Description=Snake on the LED curtain
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/sn3k
+ExecStart=/usr/bin/python3 -B -m sn3k --data /var/lib/sn3k
+Restart=always
+RestartSec=5
+
+# Strangers can send data to this program, so it runs as a throwaway user that can write only to /var/lib/sn3k.
+DynamicUser=yes
+StateDirectory=sn3k
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+MemoryMax=250M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sn3k setup</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="setup">
+<h1>sn3k setup</h1>
+<p id="status" role="status">Loading…</p>
+<form id="form" class="columns">
+<div>
+<section>
+  <h2>Hidden columns and rows</h2>
+  <p>Tap a number at the edge to hide or show that column or row. Targets never appear in hidden places. At the edge, the snake cannot go there either.</p>
+  <div class="buttons">
+    <button type="button" id="zones" aria-pressed="false">Show zones on the curtain</button>
+    <button type="button" id="text" aria-pressed="false">Show text on the curtain</button>
+  </div>
+  <canvas id="grid" width="880" height="880" role="img" aria-label="The curtain with its hidden columns and rows"></canvas>
+  <label for="looking">This picture shows the curtain as seen from</label>
+  <select id="looking"><option value="behind">behind (the back of the LEDs)</option><option value="front">the front (the LEDs face you)</option></select>
+  <div class="pair">
+    <div><label for="hidden_columns">Hidden columns</label><input id="hidden_columns" autocomplete="off"></div>
+    <div><label for="hidden_rows">Hidden rows</label><input id="hidden_rows" autocomplete="off"></div>
+  </div>
+  <p>Columns are counted from 0 at the left, seen from the front.</p>
+</section>
+<section>
+  <h2>Where players stand</h2>
+  <label for="default_side">Most players see the curtain from</label>
+  <select id="default_side"><option value="behind">behind, for example from the street</option><option value="front">the front</option></select>
+  <p>“Show text on the curtain” must be readable from there. Players can switch sides during a game.</p>
+</section>
+</div>
+<div>
+<section>
+  <h2>Curtain</h2>
+  <label for="address">Address to advertise</label><input id="address" autocomplete="off">
+  <label for="brightness">Brightness</label><input id="brightness" type="range" min="1" max="100">
+  <div class="pair">
+    <div><label for="open_from">On from</label><input id="open_from" type="time"></div>
+    <div><label for="open_until">Off from</label><input id="open_until" type="time"></div>
+  </div>
+  <label for="curtain_ip">Curtain address (empty: search for it)</label><input id="curtain_ip" autocomplete="off" placeholder="192.168.1.23">
+</section>
+<section>
+  <h2>Game</h2>
+  <label class="inline"><input id="need_code" type="checkbox"> Players must enter the code from the curtain</label>
+  <label class="inline"><input id="walls" type="checkbox"> The edge is a wall (otherwise the snake comes back on the other side)</label>
+  <div class="pair">
+    <div><label for="start_speed">Speed at the start</label><input id="start_speed" type="number" min="1" max="9" step="0.5"></div>
+    <div><label for="top_speed">Top speed</label><input id="top_speed" type="number" min="1" max="9" step="0.5"></div>
+    <div><label for="idle_seconds">Stop after seconds without input</label><input id="idle_seconds" type="number" min="5" max="300"></div>
+    <div><label for="reconnect_seconds">Wait for a lost phone, seconds</label><input id="reconnect_seconds" type="number" min="0" max="60"></div>
+    <div><label for="max_game_seconds">Longest game while others wait, seconds</label><input id="max_game_seconds" type="number" min="30" max="3600"></div>
+  </div>
+</section>
+<section>
+  <h2>Notifications</h2>
+  <p>Get a message on your phone when a game starts. Install the ntfy app, create a topic here, save, and subscribe to the same topic in the app. Keep the name secret: whoever knows it can read along.</p>
+  <label for="ntfy_topic">Topic</label><input id="ntfy_topic" autocomplete="off">
+  <div class="buttons"><button type="button" id="topic">Create a topic</button><button type="button" id="testpush">Send a test</button></div>
+  <p id="pushresult" role="status"></p>
+</section>
+<div id="bar"><button id="save">Save</button><span id="saved" role="status"></span></div>
+<section>
+  <h2>Last games</h2>
+  <table><thead><tr><th>Start</th><th>Length</th><th>Score</th><th>End</th></tr></thead><tbody id="games"></tbody></table>
+</section>
+</div>
+</form>
+<script src="setup.js"></script>
+</body>
+</html>

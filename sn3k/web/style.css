@@ -1,0 +1,71 @@
+:root {
+  --night: #1c2452; --dusk: #2c377a; --lamp: #ffc35c; --mint: #5cf0ae; --berry: #ff8791; --paper: #f3f4ff;
+  color-scheme: dark;
+  font: 1.125rem/1.45 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--paper); }
+button, input { font: inherit; color: inherit; }
+button { border: 0; border-radius: 999px; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
+
+/* game */
+.game {
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+  padding: max(1rem, env(safe-area-inset-top)) 1.25rem max(1rem, env(safe-area-inset-bottom));
+  -webkit-user-select: none; user-select: none;
+}
+.game header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+#sign { width: 100%; max-width: 24rem; margin: 8vh auto 0; display: block; }
+#score { margin: 0; text-align: right; line-height: 1.1; }
+#points { font-size: 3rem; font-weight: 700; color: var(--lamp); font-variant-numeric: tabular-nums; }
+#best { display: block; font-size: 1rem; }
+.game main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; }
+#message { margin: 0; text-align: center; max-width: 26rem; font-size: 1.3rem; text-wrap: balance; }
+#codeform { display: flex; flex-direction: column; align-items: center; gap: .9rem; width: 100%; max-width: 20rem; }
+#codelabel { text-align: center; }
+#code {
+  width: 100%; text-align: center; font-size: 3rem; font-weight: 700; letter-spacing: .3em; text-indent: .3em;
+  color: var(--lamp); background: var(--dusk); border: 2px solid #7480cf; border-radius: 1rem; padding: .4rem 0;
+}
+#problem { margin: 0; color: var(--berry); text-align: center; min-height: 1.45em; }
+#go, #enter { background: var(--mint); color: #10163a; font-weight: 700; font-size: 1.3rem; padding: .8rem 2.2rem; }
+.game footer { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.game footer button { background: var(--dusk); padding: .6rem 1.1rem; min-height: 2.75rem; }
+#swap[aria-pressed=true] { background: var(--lamp); color: #10163a; }
+#leave { margin-left: auto; }
+
+.playing #sign { width: 8rem; margin: 0; }
+.playing main { justify-content: flex-start; padding-top: .75rem; gap: .5rem; }
+.playing #message { font-size: 1.125rem; min-height: 1.45em; }
+#pad { flex: 1; width: 100%; display: grid; place-items: center; touch-action: none; border-radius: 1.5rem; -webkit-touch-callout: none; }
+#pad svg { width: min(100%, 52vh, 26rem); }
+#pad circle { fill: #8c97e6; }
+#pad .lit circle { fill: var(--lamp); }
+
+/* setup */
+.setup { padding: 1rem clamp(1rem, 4vw, 3rem) 3rem; max-width: 72rem; margin: auto; }
+.setup h1 { margin: .5rem 0 1rem; font-size: 2rem; }
+.setup h2 { margin: 0 0 .5rem; font-size: 1.3rem; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2.5rem; align-items: start; }
+.setup section + section { margin-top: 2.5rem; }
+.setup p { margin: .4rem 0 .8rem; max-width: 62ch; }
+#grid { width: 100%; max-width: 30rem; display: block; touch-action: manipulation; cursor: pointer; }
+.setup label { display: block; margin: .9rem 0 .25rem; }
+.setup label.inline { display: flex; gap: .6rem; align-items: center; }
+.setup input:not([type=checkbox], [type=range]), .setup select {
+  font: inherit; color: inherit; width: 100%; background: var(--dusk); border: 1px solid #7480cf; border-radius: .6rem; padding: .5rem .7rem;
+}
+.setup input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--mint); }
+.setup input[type=range] { width: 100%; accent-color: var(--lamp); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin: .9rem 0; }
+.setup button { background: var(--dusk); padding: .55rem 1.1rem; min-height: 2.75rem; }
+.setup button[aria-pressed=true] { background: var(--lamp); color: #10163a; }
+.setup #save { background: var(--mint); color: #10163a; font-weight: 700; }
+#bar { position: sticky; bottom: 0; background: var(--night); padding: .8rem 0; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.setup table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.setup th, .setup td { text-align: left; padding: .35rem .5rem .35rem 0; border-bottom: 1px solid #46529f; }
+.setup .bad { color: var(--berry); }
+@media (prefers-reduced-motion: no-preference) { #pad circle { transition: fill .12s; } }

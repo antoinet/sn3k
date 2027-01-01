@@ -1,0 +1,171 @@
+"use strict";
+const TEXTS = {
+  en: {
+    code: "Enter the code shown on the curtain", enter: "Play", wrong: "That code is not right. Codes change every few minutes.",
+    wait: "Too many wrong codes. Wait a minute, then try again.", busycode: "Somebody is playing. The code appears after the game.",
+    start: "Steer the snake with your phone. Look at the curtain while you play.", go: "Play",
+    busy: "Somebody is playing. You can queue up.", queue: "Queue up", next: "You are next.", place: n => `${n} players before you.`,
+    ready: "Swipe or tap to start", play: "Swipe or tap", paused: "Paused. Swipe or tap to go on.",
+    leave: "Stop", leavequeue: "Leave the queue", again: "Play again", newcode: "Enter a new code", best: n => `Best ${n}`,
+    crash: n => `Game over. Your score: ${n}`, won: n => `You filled the whole window! Your score: ${n}`,
+    idle: n => `The game ended because you did not steer. Your score: ${n}`, time: n => `Time is up, others are waiting. Your score: ${n}`,
+    disconnected: n => `Your phone was away too long. Your score: ${n}`, closed: n => `The curtain is closing. Your score: ${n}`,
+    left: n => `You stopped. Your score: ${n}`, record: "New record!",
+    hours: t => `The curtain is asleep. It wakes up at ${t}.`, offline: "The curtain is off at the moment.", setup: "The curtain is being set up. Back in a moment.",
+    swap: "Swap left and right", connecting: "Connecting…", lost: "Connection lost. Trying again…", other: "The game is open in another tab.",
+  },
+  de: {
+    code: "Gib den Code ein, der auf dem Vorhang steht", enter: "Spielen", wrong: "Dieser Code stimmt nicht. Er wechselt alle paar Minuten.",
+    wait: "Zu viele falsche Codes. Warte eine Minute und versuche es noch einmal.", busycode: "Gerade spielt jemand. Der Code erscheint nach dem Spiel.",
+    start: "Steuere die Schlange mit dem Handy. Schau beim Spielen auf den Vorhang.", go: "Spielen",
+    busy: "Gerade spielt jemand. Du kannst dich anstellen.", queue: "Anstellen", next: "Du bist als Nächstes dran.", place: n => `Noch ${n} vor dir.`,
+    ready: "Wische oder tippe zum Start", play: "Wische oder tippe", paused: "Pause. Wische oder tippe, um weiterzuspielen.",
+    leave: "Aufhören", leavequeue: "Warteschlange verlassen", again: "Nochmals spielen", newcode: "Neuen Code eingeben", best: n => `Rekord ${n}`,
+    crash: n => `Game over. Punkte: ${n}`, won: n => `Du hast das ganze Fenster gefüllt! Punkte: ${n}`,
+    idle: n => `Das Spiel ist zu Ende, weil du nicht gesteuert hast. Punkte: ${n}`, time: n => `Die Zeit ist um, andere warten. Punkte: ${n}`,
+    disconnected: n => `Dein Handy war zu lange weg. Punkte: ${n}`, closed: n => `Der Vorhang schliesst. Punkte: ${n}`,
+    left: n => `Du hast aufgehört. Punkte: ${n}`, record: "Neuer Rekord!",
+    hours: t => `Der Vorhang schläft. Er wacht um ${t} auf.`, offline: "Der Vorhang ist gerade aus.", setup: "Der Vorhang wird eingerichtet. Gleich geht es weiter.",
+    swap: "Links und rechts tauschen", connecting: "Verbinden…", lost: "Verbindung verloren. Neuer Versuch…", other: "Das Spiel ist in einem anderen Tab offen.",
+  },
+  fr: {
+    code: "Entre le code affiché sur le rideau", enter: "Jouer", wrong: "Ce code n’est pas le bon. Il change toutes les quelques minutes.",
+    wait: "Trop de codes erronés. Attends une minute, puis réessaie.", busycode: "Quelqu’un joue. Le code s’affichera après la partie.",
+    start: "Dirige le serpent avec ton téléphone. Regarde le rideau pendant que tu joues.", go: "Jouer",
+    busy: "Quelqu’un joue. Tu peux attendre ton tour.", queue: "Attendre mon tour", next: "C’est bientôt à toi.", place: n => `${n} personnes avant toi.`,
+    ready: "Glisse ou touche pour commencer", play: "Glisse ou touche", paused: "Pause. Glisse ou touche pour continuer.",
+    leave: "Arrêter", leavequeue: "Quitter la file", again: "Rejouer", newcode: "Entrer un nouveau code", best: n => `Record ${n}`,
+    crash: n => `Partie terminée. Score : ${n}`, won: n => `Tu as rempli toute la fenêtre ! Score : ${n}`,
+    idle: n => `Partie terminée, car tu ne dirigeais plus. Score : ${n}`, time: n => `Le temps est écoulé, d’autres attendent. Score : ${n}`,
+    disconnected: n => `Ton téléphone est resté absent trop longtemps. Score : ${n}`, closed: n => `Le rideau ferme. Score : ${n}`,
+    left: n => `Tu as arrêté. Score : ${n}`, record: "Nouveau record !",
+    hours: t => `Le rideau dort. Il se réveille à ${t}.`, offline: "Le rideau est éteint en ce moment.", setup: "Le rideau est en cours de réglage. Un instant.",
+    swap: "Inverser gauche et droite", connecting: "Connexion…", lost: "Connexion perdue. Nouvel essai…", other: "Le jeu est ouvert dans un autre onglet.",
+  },
+};
+const lang = (navigator.languages || [navigator.language]).map(l => l.slice(0, 2)).find(l => TEXTS[l]) || "en";
+const T = TEXTS[lang], $ = id => document.getElementById(id);
+document.documentElement.lang = lang;
+
+// The name in LED dots, in the same letters as on the curtain.
+const DOTS = { S: "34216", N: "65555", 3: "71717", K: "55655" };
+function sign() {
+  const c = $("sign"), word = "SN3K", size = 20, g = c.getContext("2d");
+  c.width = (word.length * 4 + 1) * size; c.height = 7 * size;
+  c.setAttribute("aria-label", "sn3k");
+  for (let y = 0; y < 7; y++) for (let x = 0; x < word.length * 4 + 1; x++) {
+    const i = Math.floor((x - 1) / 4), dx = (x - 1) % 4;
+    const on = x > 0 && dx < 3 && y > 0 && y < 6 && DOTS[word[i]][y - 1] >> (2 - dx) & 1;
+    g.fillStyle = on ? "#5cf0ae" : "#313c83";
+    if (x === word.length * 4 && y === 5) g.fillStyle = "#ff8791";  // the target
+    g.beginPath(); g.arc((x + .5) * size, (y + .5) * size, size * .36, 0, 7); g.fill();
+  }
+}
+sign();
+
+// ---------------------------------------------------------------- connection
+let ws, view = null, retry = 500, timer, replaced = false;
+const store = {
+  get() { try { return sessionStorage.getItem("token") || ""; } catch { return ""; } },
+  set(v) { try { sessionStorage.setItem("token", v); } catch { /* private mode: no reconnecting */ } },
+};
+const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+
+function connect() {
+  clearTimeout(timer);
+  if (document.hidden || replaced || ws && ws.readyState < 2) return;
+  const s = ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  s.onopen = () => { retry = 500; s.send(JSON.stringify({ t: "hello", token: store.get() })); };
+  s.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === "token") store.set(m.token);
+    if (m.t === "code") { $("problem").textContent = T[m.problem]; $("code").value = ""; $("code").focus(); }
+    if (m.t === "view") show(m);
+  };
+  s.onclose = e => {
+    if (s !== ws) return;
+    replaced = e.code === 4000;
+    show(null);
+    if (!replaced) { timer = setTimeout(connect, retry); retry = Math.min(retry * 1.7, 8000); }
+  };
+}
+// A phone in a pocket should not keep the curtain busy: disconnect at once and come back when it is looked at.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (ws) ws.close(); } else { retry = 500; connect(); }
+});
+addEventListener("pagehide", () => ws && ws.close());
+addEventListener("pageshow", connect);
+
+// ---------------------------------------------------------------- screens
+function show(v) {
+  const before = view; view = v;
+  const on = (id, visible) => { $(id).hidden = !visible; };
+  const screen = v ? v.screen : "none", playing = screen === "play";
+  document.body.classList.toggle("playing", playing);
+  on("score", playing); on("pad", playing); on("swap", playing);
+  on("codeform", screen === "code");
+  on("go", screen === "start" || screen === "over");
+  on("leave", playing || screen === "queue");
+  let text = "";
+  if (!v) text = replaced ? T.other : before ? T.lost : T.connecting;
+  else if (playing) {
+    text = T[v.phase] || "";
+    $("points").textContent = v.score; $("best").textContent = T.best(v.best);
+    $("swap").textContent = T.swap; $("swap").setAttribute("aria-pressed", v.swapped);
+    $("leave").textContent = T.leave;
+    if (before && before.screen !== "play") { buzz(60); $("pad").focus({ preventScroll: true }); }
+    else if (before && v.score > before.score) buzz(30);
+  } else if (screen === "closed") text = v.why === "hours" ? T.hours(v.opens) : T[v.why];
+  else if (screen === "queue") { text = v.place === 1 ? T.next : T.place(v.place); $("leave").textContent = T.leavequeue; }
+  else if (screen === "over") {
+    text = (v.record ? T.record + " " : "") + T[v.reason](v.score); $("go").textContent = v.allowed ? T.again : T.newcode;
+  } else if (screen === "start") { text = v.busy ? T.busy : T.start; $("go").textContent = v.busy ? T.queue : T.go; }
+  else if (screen === "code") {
+    text = v.busy ? T.busycode : T.start; $("codelabel").textContent = T.code; $("enter").textContent = T.enter;
+    if (!before || before.screen !== "code") { $("problem").textContent = ""; $("code").value = ""; }
+  }
+  $("message").textContent = text;
+}
+const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
+
+$("codeform").onsubmit = e => { e.preventDefault(); $("problem").textContent = ""; send({ t: "code", code: $("code").value }); };
+$("code").oninput = () => { $("code").value = $("code").value.replace(/\D/g, ""); };
+$("go").onclick = () => send({ t: view.screen === "over" && !view.allowed ? "leave" : "join" });
+$("leave").onclick = () => send({ t: "leave" });
+$("swap").onclick = () => send({ t: "side", side: view.side === "behind" ? "front" : "behind" });
+
+// ---------------------------------------------------------------- steering
+function steer(d) {
+  if (!view || view.screen !== "play") return;
+  send({ t: "turn", d }); buzz(8);
+  for (const id of ["up", "down", "left", "right"]) $(id).classList.toggle("lit", id === d);
+}
+const pad = $("pad"), SWIPE = 18;
+let from = null, swiped = false;
+const direction = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "right" : "left" : dy > 0 ? "down" : "up";
+pad.addEventListener("pointerdown", e => {
+  if (from) return;
+  pad.setPointerCapture(e.pointerId); from = { id: e.pointerId, x: e.clientX, y: e.clientY }; swiped = false;
+});
+pad.addEventListener("pointermove", e => {
+  if (!from || e.pointerId !== from.id) return;
+  const dx = e.clientX - from.x, dy = e.clientY - from.y;
+  if (Math.hypot(dx, dy) < SWIPE) return;
+  const d = direction(dx, dy);           // the thumb may stay down: each new direction counts
+  if (!swiped || d !== swiped) steer(d);
+  swiped = d; from.x = e.clientX; from.y = e.clientY;
+});
+pad.addEventListener("pointerup", e => {
+  if (!from || e.pointerId !== from.id) return;
+  if (!swiped) {
+    const r = pad.querySelector("svg").getBoundingClientRect();
+    steer(direction(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2));
+  }
+  from = null;
+});
+pad.addEventListener("pointercancel", () => { from = null; });
+addEventListener("keydown", e => {
+  const d = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key];
+  if (d && view && view.screen === "play") { e.preventDefault(); if (!e.repeat) steer(d); }
+});
+show(null); connect();

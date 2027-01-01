@@ -1,0 +1,406 @@
+"""Whole games: real web server, real WebSockets, and a fake curtain that decodes the network traffic."""
+import asyncio
+import base64
+import json
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.request
+import zlib
+from pathlib import Path
+
+from aiohttp import ClientSession, WSMsgType, WSServerHandshakeError, web
+
+from sn3k import arcade as arcade_module
+from sn3k import config, draw
+from sn3k.arcade import Arcade
+from sn3k.curtain import Curtain
+from sn3k.server import Site
+
+ALWAYS = {"open_from": "00:00", "open_until": "00:00", "curtain_ip": "127.0.0.1", "start_speed": 9.0, "top_speed": 9.0}
+
+
+class FakeCurtain(asyncio.DatagramProtocol):
+    def __init__(self):
+        self.on, self.pictures, self.parts, self.commands = 1, [], [], []
+        self.ignore_turns = 0
+
+    def connection_made(self, transport):
+        self.transport = transport
+
+    def datagram_received(self, raw, _):
+        message = json.loads(raw)["msg"]
+        cmd, data = message["cmd"], message["data"]
+        self.commands.append(cmd)
+        if cmd == "turn":
+            if self.ignore_turns:
+                self.ignore_turns -= 1
+            else:
+                self.on = data["value"]
+        elif cmd == "devStatus":
+            reply = {"msg": {"cmd": "devStatus", "data": {"onOff": self.on, "brightness": 60}}}
+            self.transport.sendto(json.dumps(reply).encode(), ("127.0.0.1", 4002))
+        elif cmd == "ptReal":
+            for packet in map(base64.b64decode, data["command"]):
+                checksum = 0
+                for b in packet:
+                    checksum ^= b
+                assert len(packet) == 20 and checksum == 0
+                if packet[0] == 0xA3:
+                    self.parts = [packet[4:19]] if packet[1] == 0 else self.parts + [packet[2:19]]
+                else:
+                    self.pictures.append((time.monotonic(), self.decode(b"".join(self.parts))))
+
+    @staticmethod
+    def decode(data):
+        assert data[0] == 0x53
+        size, = struct.unpack("<H", data[10:12])
+        image, pixels = data[12:12 + size], b""
+        position = 8
+        while position < len(image):
+            length, = struct.unpack(">I", image[position:position + 4])
+            if image[position + 4:position + 8] == b"IDAT":
+                pixels = zlib.decompress(image[position + 8:position + 8 + length])
+            position += length + 12
+        return b"".join(pixels[y * 61 + 1:y * 61 + 61] for y in range(20))
+
+
+class Phone:
+    def __init__(self, ws):
+        self.ws, self.view, self.token, self.problem = ws, {}, None, None
+        self.reader = asyncio.ensure_future(self.read())
+
+    async def read(self):
+        async for raw in self.ws:
+            if raw.type == WSMsgType.TEXT:
+                m = json.loads(raw.data)
+                if m["t"] == "view":
+                    self.view = m
+                elif m["t"] == "token":
+                    self.token = m["token"]
+                elif m["t"] == "code":
+                    self.problem = m["problem"]
+
+    async def send(self, **message):
+        await self.ws.send_str(json.dumps(message))
+
+    async def until(self, seconds=8, **wanted):
+        end = time.monotonic() + seconds
+        while not all(self.view.get(k) == v for k, v in wanted.items()):
+            if time.monotonic() > end:
+                raise AssertionError(f"waited for {wanted}, got {self.view}")
+            await asyncio.sleep(0.01)
+        return self.view
+
+
+class Play(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.saved = {n: getattr(arcade_module, n) for n in ("SCORE_SECONDS", "CODE_BETWEEN_GAMES")}
+        arcade_module.SCORE_SECONDS, arcade_module.CODE_BETWEEN_GAMES = 0.3, 0.5
+        self.folder = tempfile.TemporaryDirectory()
+        self.data = Path(self.folder.name)
+        loop = asyncio.get_running_loop()
+        self.transport, self.fake = await loop.create_datagram_endpoint(FakeCurtain, local_addr=("127.0.0.1", 4003))
+        self.pushed = []
+        self.runners, self.phones, self.jobs = [], [], []
+        self.client = ClientSession()
+
+    async def start(self, **settings):
+        settings = config.check({**ALWAYS, **settings})
+        self.curtain = Curtain("127.0.0.1", settings["brightness"])
+        self.arcade = Arcade(settings, self.curtain, self.data / "games.jsonl")
+        self.site = Site(self.arcade, self.data / "config.json")
+        self.arcade.notify = self.site.notify
+        await self.curtain.open()
+        self.urls = []
+        for app in (self.site.public(), self.site.private()):
+            runner = web.AppRunner(app)
+            await runner.setup()
+            self.runners.append(runner)
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            self.urls.append("http://127.0.0.1:%s" % site._server.sockets[0].getsockname()[1])
+        self.jobs = [asyncio.ensure_future(j()) for j in (self.curtain.watch, self.curtain.stream, self.arcade.run)]
+        end = time.monotonic() + 3
+        while self.arcade.phase != "advertise" and time.monotonic() < end:
+            await asyncio.sleep(0.02)
+
+    async def asyncTearDown(self):
+        for job in self.jobs:
+            job.cancel()
+        for phone in self.phones:
+            phone.reader.cancel()
+            await phone.ws.close()
+        await self.client.close()
+        self.curtain.close()
+        for runner in self.runners:
+            await runner.cleanup()
+        await self.site.close()
+        self.transport.close()
+        self.folder.cleanup()
+        for name, value in self.saved.items():
+            setattr(arcade_module, name, value)
+
+    async def phone(self, token="", headers=None):
+        phone = Phone(await self.client.ws_connect(self.urls[0] + "/ws", headers=headers))
+        self.phones.append(phone)
+        await phone.send(t="hello", token=token)
+        return phone
+
+    async def enter(self, phone):
+        await phone.until(screen="code")
+        await phone.send(t="code", code=self.arcade.codes[0])
+
+    async def test_advertises_address_and_code(self):
+        arcade_module.ADDRESS_SECONDS, arcade_module.CODE_SECONDS, old = 1, 1, (5, 5)
+        try:
+            await self.start()
+            await asyncio.sleep(2.2)
+        finally:
+            arcade_module.ADDRESS_SECONDS, arcade_module.CODE_SECONDS = old
+        seen = {p for _, p in self.fake.pictures}
+        field = self.arcade.field
+        self.assertIn(draw.text(["SN3K", ".CH"], [draw.MINT, draw.YELLOW], field, True), seen)
+        self.assertIn(draw.text(["CODE", self.arcade.codes[0]], [draw.BLUE, draw.WHITE], field, True), seen)
+
+    async def test_a_whole_game(self):
+        hits = []
+
+        async def topic(request):
+            hits.append((await request.text(), dict(request.headers)))
+            return web.Response()
+        app = web.Application()
+        app.router.add_post("/secret", topic)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        self.runners.append(runner)
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        await self.start(ntfy_topic="http://127.0.0.1:%s/secret" % site._server.sockets[0].getsockname()[1])
+        phone = await self.phone()
+        await self.enter(phone)
+        await phone.until(screen="play", phase="ready")
+        await asyncio.sleep(0.3)
+        self.assertEqual(hits, [], "no notification before the first turn")
+        start = self.arcade.game.snake[0]
+        await phone.send(t="turn", d="left")  # the default side is behind, so the snake goes right
+        await phone.until(phase="play")
+        await asyncio.sleep(0.25)
+        self.assertGreater(self.arcade.game.snake[0][0], start[0])
+        view = await phone.until(screen="over")
+        self.assertEqual(view["reason"], "crash")
+        self.assertTrue(view["allowed"])
+        self.assertEqual(len(hits), 1)
+        games = self.arcade.read_log()
+        self.assertEqual(len(games), 1)
+        self.assertEqual(set(games[0]), {"start", "seconds", "score", "end", "side"})
+        await phone.send(t="join")  # again, without a code
+        await phone.until(screen="play")
+
+    async def test_wrong_codes(self):
+        await self.start()
+        right = self.arcade.codes[0]
+        wrong = "0000" if right != "0000" else "1111"
+        phone = await self.phone()
+        await phone.until(screen="code")
+        for _ in range(5):
+            await phone.send(t="code", code=wrong)
+        await phone.send(t="code", code=right)
+        await asyncio.sleep(0.2)
+        self.assertEqual(phone.problem, "wait")
+        self.assertEqual(phone.view["screen"], "code")
+        await phone.send(t="join")
+        await asyncio.sleep(0.1)
+        self.assertEqual(phone.view["screen"], "code", "joining needs a code")
+        other = await self.phone(headers={"CF-Connecting-IP": "203.0.113.9"})
+        await self.enter(other)
+        await other.until(screen="play")
+
+    async def test_no_input_returns_to_advertising(self):
+        await self.start(idle_seconds=5)
+        self.arcade.settings["idle_seconds"] = 0.5
+        phone = await self.phone()
+        await self.enter(phone)
+        await phone.until(screen="play")
+        await phone.until(screen="over", reason="idle")
+        await asyncio.sleep(0.2)
+        self.assertEqual(self.arcade.phase, "advertise")
+        self.assertEqual(self.arcade.read_log(), [], "a game that never started is not logged")
+
+    async def test_lost_phone_comes_back(self):
+        await self.start(start_speed=1.0, top_speed=1.0)
+        phone = await self.phone()
+        await self.enter(phone)
+        await phone.until(phase="ready")
+        await phone.send(t="turn", d="up")
+        await phone.until(phase="play")
+        game, head = self.arcade.game, None
+        await phone.ws.close()
+        await asyncio.sleep(1.2)
+        head = game.snake[0]
+        self.assertEqual(self.arcade.phase, "paused")
+        again = await self.phone(phone.token)
+        await again.until(screen="play", phase="paused")
+        await asyncio.sleep(1.2)
+        self.assertEqual(game.snake[0], head, "waits for the next turn")
+        await again.send(t="turn", d="left")
+        await again.until(phase="play")
+        self.assertIs(self.arcade.game, game)
+
+    async def test_lost_phone_stays_away(self):
+        await self.start(start_speed=1.0, top_speed=1.0, reconnect_seconds=1)
+        phone = await self.phone()
+        await self.enter(phone)
+        await phone.until(phase="ready")
+        await phone.send(t="turn", d="up")
+        await phone.until(phase="play")
+        await phone.ws.close()
+        await asyncio.sleep(3.5)
+        self.assertEqual(self.arcade.phase, "advertise")
+        self.assertEqual(self.arcade.read_log()[0]["end"], "disconnected")
+
+    async def test_queue_and_code_between_games(self):
+        await self.start()
+        first, second, third = await self.phone(), await self.phone(), await self.phone()
+        await self.enter(first)
+        await first.until(screen="play")
+        await self.enter(second)
+        await second.until(screen="queue", place=1)
+        await third.until(screen="code", busy=True)
+        await first.send(t="turn", d="up")
+        await first.until(screen="over")
+        self.fake.pictures.clear()
+        await second.until(screen="play")
+        code = draw.text(["CODE", self.arcade.codes[0]], [draw.BLUE, draw.WHITE], self.arcade.field, True)
+        self.assertIn(code, [p for _, p in self.fake.pictures])
+        await first.send(t="turn", d="up")  # not the player any more
+        await asyncio.sleep(0.1)
+        self.assertEqual(second.view["phase"], "ready")
+        await second.send(t="leave")
+        await second.until(screen="start")
+
+    async def test_side_can_be_switched(self):
+        await self.start(start_speed=1.0, top_speed=1.0)
+        phone = await self.phone()
+        await self.enter(phone)
+        await phone.until(phase="ready")
+        await phone.send(t="side", side="front")
+        await phone.until(side="front", swapped=True)
+        await phone.send(t="turn", d="left")
+        await phone.until(phase="play")
+        self.assertEqual(self.arcade.game.heading, (-1, 0))
+
+    async def test_turned_off_in_the_app(self):
+        await self.start()
+        phone = await self.phone()
+        await phone.until(screen="code")
+        self.curtain._check_power(True)
+        self.curtain._asked_at = 0
+        self.curtain._check_power(True)
+        self.fake.on = 0
+        self.curtain.send("devStatus", {})
+        await phone.until(screen="closed", why="offline")
+        await asyncio.sleep(0.5)
+        self.assertEqual(self.fake.on, 0, "must respect that somebody turned it off")
+        self.fake.on = 1
+        self.curtain.send("devStatus", {})
+        await phone.until(screen="code")
+
+    async def test_a_lost_turn_on_is_repeated(self):
+        self.fake.on, self.fake.ignore_turns = 0, 1
+        await self.start()
+        self.assertEqual(self.fake.on, 0)
+        self.curtain._asked_at = 0
+        self.curtain.send("devStatus", {})
+        await asyncio.sleep(0.3)
+        self.assertEqual(self.fake.on, 1)
+        self.assertFalse(self.curtain.switched_off)
+
+    async def test_closed_at_night(self):
+        await self.start()
+        phone = await self.phone()
+        await phone.until(screen="code")
+        now = time.localtime()
+        later = f"{(now.tm_hour + 2) % 24:02}:00"
+        self.arcade.configure(config.check({**ALWAYS, "open_from": later, "open_until": f"{(now.tm_hour + 3) % 24:02}:00"}))
+        await phone.until(screen="closed", why="hours", opens=later)
+        await asyncio.sleep(0.2)
+        self.assertEqual(self.fake.on, 0)
+
+    async def test_setup_page_is_private(self):
+        await self.start()
+        public, private = self.urls
+        async with self.client.get(public + "/setup") as r:
+            self.assertEqual(r.status, 404)
+        async with self.client.get(private + "/setup") as r:
+            self.assertEqual(r.status, 200)
+        for headers in ({"CF-Ray": "1"}, {"Host": "evil.example"}, {"Origin": "https://evil.example"}):
+            async with self.client.get(private + "/setup/state", headers=headers) as r:
+                self.assertEqual(r.status, 403, headers)
+        async with self.client.post(private + "/setup/save", data="{}") as r:
+            self.assertEqual(r.status, 415)
+        async with self.client.post(private + "/setup/save", json={"hidden_columns": "0-19"}) as r:
+            self.assertEqual(r.status, 400)
+        async with self.client.post(private + "/setup/save", json={"hidden_columns": "10,9", "brightness": 30}) as r:
+            self.assertEqual((await r.json())["settings"]["hidden_columns"], "9-10")
+        self.assertEqual(config.load(self.data / "config.json")["brightness"], 30)
+
+    async def test_other_sites_cannot_connect(self):
+        await self.start()
+        with self.assertRaises(WSServerHandshakeError):
+            await self.client.ws_connect(self.urls[0] + "/ws", headers={"Origin": "https://evil.example"})
+
+    async def test_nonsense_does_not_stop_the_game(self):
+        await self.start()
+        for text in ("x", "[]", "{}", '{"t":"turn"}', '{"t":["hello"]}', "9" * 2000):
+            ws = await self.client.ws_connect(self.urls[0] + "/ws")
+            await ws.send_str(text)
+            await ws.receive(timeout=3)
+            await ws.close()
+        ws = await self.client.ws_connect(self.urls[0] + "/ws")
+        await ws.send_str('{"t":"hello","token":{"a":1}}')
+        for text in ('{"t":"side","side":[1]}', '{"t":"turn","d":{"a":1}}', '{"t":"code","code":[]}', '{"t":{}}'):
+            await ws.send_str(text)
+        await ws.close()
+        phone = await self.phone()
+        await phone.until(screen="code")
+        self.assertFalse(self.jobs[2].done())
+
+    async def test_picture_rate(self):
+        await self.start()
+        phone = await self.phone()
+        await self.enter(phone)
+        await phone.until(phase="ready")
+        self.fake.pictures.clear()
+        await phone.send(t="turn", d="up")
+        await phone.until(screen="over")
+        times = [t for t, _ in self.fake.pictures]
+        self.assertGreater(min(b - a for a, b in zip(times, times[1:])), 0.07)
+
+
+class Program(unittest.TestCase):
+    def test_starts_without_a_curtain_and_stops_cleanly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            program = subprocess.Popen([sys.executable, "-B", "-m", "sn3k", "--simulate", "--data", folder,
+                                        "--public-port", "18000", "--setup-port", "18001"], stderr=subprocess.DEVNULL)
+            try:
+                opener, answer = urllib.request.build_opener(urllib.request.ProxyHandler({})), None
+                end = time.monotonic() + 15
+                while answer is None and time.monotonic() < end:
+                    try:
+                        answer = opener.open("http://127.0.0.1:18000/").status
+                    except OSError:
+                        time.sleep(0.2)
+                time.sleep(1)
+                self.assertEqual((answer, program.poll()), (200, None))
+                program.terminate()
+                self.assertEqual(program.wait(5), 0)
+            finally:
+                program.kill()
+
+
+if __name__ == "__main__":
+    unittest.main()
