@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const FIELDS = ["address", "brightness", "hidden_columns", "hidden_rows", "default_side", "walls", "start_speed", "top_speed", "need_code",
-  "idle_seconds", "reconnect_seconds", "max_game_seconds", "open_from", "open_until", "ntfy_topic", "curtain_ip", "log_addresses"];
+  "idle_seconds", "reconnect_seconds", "max_game_seconds", "open_from", "open_until", "ntfy_topic", "curtain_ip", "log_addresses", "show_address"];
 const ENDS = { crash: "crashed", won: "won", idle: "no input", time: "time was up", disconnected: "phone gone", closed: "curtain closed", left: "stopped" };
 let picture = "", loaded = false, showing = null;
 

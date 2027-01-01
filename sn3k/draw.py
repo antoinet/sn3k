@@ -133,6 +133,37 @@ def address_lines(address):
     return [name, dot + ending] if name else [ending]
 
 
+def fits_large(lines, field, mirrored):
+    columns = [SIZE - 1 - c for c in field.columns] if mirrored else field.columns
+    return bool(place([7] * len(lines), field.rows)
+                and all(place([glyph(c, False)[0] for c in line], columns) for line in lines))
+
+
+def address_pages(address, field, mirrored):
+    """What to show one after the other, as lists of lines.
+
+    Small letters run into each other from a distance. If the address fits only in small ones, but half of the name
+    fits in large ones, the name takes both lines: "SN" above "3K", then ".CH". Behind a window with four panes, each
+    letter gets a pane.
+    """
+    lines = address_lines(address)
+    name, half = lines[0], (len(lines[0]) + 1) // 2
+    halves = [name[:half], name[half:]]
+    if fits_large(lines, field, mirrored):
+        return [lines]
+    if fits_large([name], field, mirrored):
+        return [[line] for line in lines]
+    if len(name) > 1 and fits_large(halves, field, mirrored):
+        return [halves] + [[line] for line in lines[1:]]
+    return [lines]
+
+
+def code_lines(code, field, mirrored):
+    """"4826" as "48" above "26" in large digits, or with the word CODE in small ones."""
+    halves = [code[:2], code[2:]]
+    return halves if fits_large(halves, field, mirrored) else ["CODE", code]
+
+
 # ---------------------------------------------------------------- pictures
 def blend(a, b, share):
     return tuple(round(p + (q - p) * share) for p, q in zip(a, b))

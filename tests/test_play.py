@@ -161,16 +161,28 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await phone.send(t="code", code=self.arcade.codes[0])
 
     async def test_advertises_address_and_code(self):
-        arcade_module.ADDRESS_SECONDS, arcade_module.CODE_SECONDS, old = 1, 1, (5, 5)
+        names = ("ADDRESS_SECONDS", "ENDING_SECONDS", "CODE_SECONDS")
+        old = {n: getattr(arcade_module, n) for n in names}
+        for name in names:
+            setattr(arcade_module, name, 1)
         try:
             await self.start()
-            await asyncio.sleep(2.2)
+            await asyncio.sleep(3.3)
+            seen = {p for _, p in self.fake.pictures}
+            self.arcade.configure({**self.arcade.settings, "show_address": False})
+            await asyncio.sleep(0.3)
+            self.fake.pictures.clear()
+            self.arcade.codes[0] = "1357"
+            await asyncio.sleep(3.3)
         finally:
-            arcade_module.ADDRESS_SECONDS, arcade_module.CODE_SECONDS = old
-        seen = {p for _, p in self.fake.pictures}
+            for name in names:
+                setattr(arcade_module, name, old[name])
         field = self.arcade.field
-        self.assertIn(draw.text(["SN3K", ".CH"], [draw.MINT, draw.YELLOW], field, True), seen)
-        self.assertIn(draw.text(["CODE", self.arcade.codes[0]], [draw.BLUE, draw.WHITE], field, True), seen)
+        code = draw.text(["13", "57"], [draw.WHITE, draw.WHITE], field, True)
+        self.assertEqual({p for _, p in self.fake.pictures}, {code}, "only the code")
+        self.assertIn(draw.text(["SN", "3K"], [draw.MINT, draw.MINT], field, True), seen)
+        self.assertIn(draw.text([".CH"], [draw.YELLOW], field, True), seen)
+        self.assertEqual(len(seen - {bytes(1200)}), 3)  # it may start dark
 
     async def test_a_whole_game(self):
         hits = []
@@ -306,7 +318,8 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await first.until(screen="over")
         self.fake.pictures.clear()
         await second.until(screen="play")
-        code = draw.text(["CODE", self.arcade.codes[0]], [draw.BLUE, draw.WHITE], self.arcade.field, True)
+        c = self.arcade.codes[0]
+        code = draw.text([c[:2], c[2:]], [draw.WHITE, draw.WHITE], self.arcade.field, True)
         self.assertIn(code, [p for _, p in self.fake.pictures])
         await first.send(t="turn", d="up")  # not the player any more
         await asyncio.sleep(0.1)

@@ -13,6 +13,7 @@ TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DEFAULTS = {
     "curtain_ip": "",               # empty: search for it
     "address": "sn3k.ch",           # shown on the curtain
+    "show_address": True,           # False: only the code, for example if a printed sign has the address
     "brightness": 60,               # 1-100
     "hidden_columns": "",           # such as "0-1, 9-10, 19", counted from 0 as seen from the front
     "hidden_rows": "",

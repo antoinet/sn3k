@@ -18,7 +18,7 @@ log = logging.getLogger("sn3k")
 
 CODE_LIFETIME = 300          # a new code every 5 minutes; the previous one stays valid for as long
 ALLOWED_FOR = 600            # how long after the last game a visitor can play again without a new code
-ADDRESS_SECONDS, CODE_SECONDS = 5, 5
+ADDRESS_SECONDS, ENDING_SECONDS, CODE_SECONDS = 5, 3, 5
 SCORE_SECONDS = 5
 CODE_BETWEEN_GAMES = 8       # shown between games if somebody without a code is waiting
 TRIES, TRIES_ALL, TRIES_WINDOW = 5, 20, 60  # wrong codes per address, and from everybody, in this many seconds
@@ -276,22 +276,35 @@ class Arcade:
                 await self.advertise()
 
     async def advertise(self):
-        """One moment of advertising: the address and the code take turns."""
+        """One moment of advertising: the parts of the address and the code take turns."""
         self.phase = "advertise"
         self.update()
-        address, side = self.settings["address"], self.settings["default_side"]
-        tick = int(time.monotonic() * 8)
-        showing_code = (self.settings["need_code"]
-                        and time.monotonic() % (ADDRESS_SECONDS + CODE_SECONDS) >= ADDRESS_SECONDS)
-        if showing_code:
+        s = self.settings
+        address, side, pages = s["address"], s["default_side"], []
+        if s["show_address"] or not s["need_code"]:
+            parts = draw.address_pages(address, self.field, side == "behind")
+            pages = [(ADDRESS_SECONDS if i == 0 else ENDING_SECONDS, lines) for i, lines in enumerate(parts)]
+        if s["need_code"]:
+            pages.append((CODE_SECONDS, None))
+        moment, tick = time.monotonic() % sum(seconds for seconds, _ in pages), int(time.monotonic() * 8)
+        for i, (seconds, lines) in enumerate(pages):
+            if moment < seconds:
+                break
+            moment -= seconds
+        if lines is None:
             self.show_code()
+        elif i == 0:
+            colors = [draw.MINT, draw.YELLOW if len(lines) > 1 and lines[1].startswith(".") else draw.MINT]
+            self.text(lines, colors, side, tick, address)
         else:
-            self.text(draw.address_lines(address), [draw.MINT, draw.YELLOW], side, tick, address)
+            self.text(lines, [draw.YELLOW], side, tick)
         await self.nap(0.1)
 
     def show_code(self):
-        self.text(["CODE", self.codes[0]], [draw.BLUE, draw.WHITE], self.settings["default_side"],
-                  int(time.monotonic() * 8), "CODE " + self.codes[0])
+        side, code = self.settings["default_side"], self.codes[0]
+        lines = draw.code_lines(code, self.field, side == "behind")
+        colors = [draw.BLUE if lines[0] == "CODE" else draw.WHITE, draw.WHITE]
+        self.text(lines, colors, side, int(time.monotonic() * 8), "CODE " + code)
 
     async def show_code_between_games(self):
         """Without this, people who arrive during a game would never see the code while others keep playing."""

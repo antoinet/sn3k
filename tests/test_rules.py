@@ -136,6 +136,17 @@ class Text(unittest.TestCase):
                 self.assertTrue(cells)
                 self.assertTrue(all(field.visible(c) for c in cells), lines)
 
+    def test_large_letters_where_they_fit(self):
+        window, narrow = config.field(WINDOW), config.field({"hidden_columns": "0-6, 13-19", "hidden_rows": ""})
+        tall = config.field({"hidden_columns": "", "hidden_rows": "0-5, 14-19"})
+        for mirrored in (False, True):
+            self.assertEqual(draw.address_pages("sn3k.ch", window, mirrored), [["SN", "3K"], [".CH"]])
+            self.assertEqual(draw.address_pages("sn3k.ch", narrow, mirrored), [["SN3K", ".CH"]])
+            self.assertEqual(draw.address_pages("sn3k.ch", tall, mirrored), [["SN3K", ".CH"]])
+            self.assertEqual(draw.address_pages("ab.ch", window, mirrored), [["AB"], [".CH"]])
+            self.assertEqual(draw.code_lines("0826", window, mirrored), ["08", "26"])
+            self.assertEqual(draw.code_lines("0826", tall, mirrored), ["CODE", "0826"])
+
     def test_mirrored_is_the_same_text_from_behind(self):
         field = config.field({"hidden_columns": "0-2, 9", "hidden_rows": ""})
         flipped = config.field({"hidden_columns": "10, 17-19", "hidden_rows": ""})

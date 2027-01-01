@@ -275,8 +275,9 @@ class Site:
         if kind == "zones":
             arcade.setup_picture = draw.setup_pattern(config.field(trial))
         elif kind == "text":
-            arcade.setup_picture = draw.text(draw.address_lines(trial["address"]), [draw.MINT, draw.YELLOW],
-                                             config.field(trial), trial["default_side"] == "behind")
+            field, mirrored = config.field(trial), trial["default_side"] == "behind"
+            arcade.setup_picture = draw.text(draw.address_pages(trial["address"], field, mirrored)[0],
+                                             [draw.MINT, draw.MINT], field, mirrored)
         arcade.setup_until = time.monotonic() + 5 if kind in ("zones", "text") else 0
         return web.json_response({})
 

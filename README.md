@@ -9,7 +9,8 @@ Anyone who sees it can open the page on a phone and steer the snake.
 
 ## What it does
 
-- **Advertises** the address and a four-digit code until somebody plays, and again when they leave.
+- **Advertises** the address and a four-digit code until somebody plays, and again when they leave. If a printed sign has the
+  address, the curtain can show just the code.
 - **Plays around the window frame.** You mark the columns and rows that are hidden. Targets never appear there. The snake can pass behind the bars in the middle, but not
   behind the frame at the edge.
 - **Works from both sides.** You choose where most players stand. A player on the other side can swap left and right.
