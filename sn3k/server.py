@@ -29,15 +29,23 @@ HEADERS = {
 }
 
 
-def visitor_address(request):
-    """Used only in memory, to limit wrong codes and connections. Never logged."""
+def full_address(request):
+    """Logged only if the owner switched that on."""
     address = request.remote or ""
     try:
         if ipaddress.ip_address(address).is_loopback:  # the tunnel runs on this computer
             address = request.headers.get("CF-Connecting-IP", address)
-        ip = ipaddress.ip_address(address)
+        return str(ipaddress.ip_address(address))
     except ValueError:
-        return address[:64]
+        return "unknown"
+
+
+def visitor_address(request):
+    """Used only in memory, to limit wrong codes and connections. An IPv6 household counts as one address."""
+    address = full_address(request)
+    if address == "unknown":
+        return address
+    ip = ipaddress.ip_address(address)
     return str(ipaddress.ip_network(f"{ip}/64", False)) if ip.version == 6 else str(ip)
 
 
@@ -150,6 +158,7 @@ class Site:
                     if kind != "hello":
                         break
                     visitor = self.arcade.connect(str(message.get("token", "")), channel)
+                    self.visit(visitor, full_address(request))
                     channel.send({"t": "token", "token": visitor.token})
                     self.arcade.update()
                 else:
@@ -165,6 +174,13 @@ class Site:
             await ws.close()
         return ws
 
+    def visit(self, visitor, address):
+        """A phone that comes back after a pause is the same visit, unless its address changed."""
+        if visitor.address != address:
+            visitor.address = address
+            if self.arcade.visits:
+                self.arcade.visits.add("visit", address)
+
     def handle(self, visitor, kind, message, channel, address):
         arcade = self.arcade
         if kind == "turn":
@@ -172,6 +188,8 @@ class Site:
         elif kind == "code":
             problem = arcade.try_code(visitor, str(message.get("code"))[:8], address)
             if problem:
+                if problem == "wrong" and arcade.visits:
+                    arcade.visits.add("wrong code", visitor.address)
                 channel.send({"t": "code", "problem": problem})
             else:
                 arcade.join(visitor)
@@ -230,6 +248,7 @@ class Site:
                         "simulated": curtain.simulate},
             "code": a.codes[0], "visitors": sum(v.channel is not None for v in a.visitors.values()),
             "queue": len(a.queue), "best": a.best, "games": a.read_log(20)[::-1], "notify_error": self.notify_error,
+            "visits": list(a.visits.last)[::-1] if a.visits else [],
         })
 
     async def save(self, request):

@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const FIELDS = ["address", "brightness", "hidden_columns", "hidden_rows", "default_side", "walls", "start_speed", "top_speed", "need_code",
-  "idle_seconds", "reconnect_seconds", "max_game_seconds", "open_from", "open_until", "ntfy_topic", "curtain_ip"];
+  "idle_seconds", "reconnect_seconds", "max_game_seconds", "open_from", "open_until", "ntfy_topic", "curtain_ip", "log_addresses"];
 const ENDS = { crash: "crashed", won: "won", idle: "no input", time: "time was up", disconnected: "phone gone", closed: "curtain closed", left: "stopped" };
 let picture = "", loaded = false, showing = null;
 
@@ -81,6 +81,14 @@ $("form").onsubmit = async e => {
 $("topic").onclick = async () => { $("ntfy_topic").value = (await post("setup/topic")).topic; changed(); };
 $("testpush").onclick = async () => { const r = await post("setup/notify"); $("pushresult").textContent = r.error || "Sent. It should arrive on your phone now."; };
 
+const when = t => new Date(t).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+function table(id, rows) {
+  $(id).replaceChildren(...rows.map(cells => {
+    const row = document.createElement("tr");
+    for (const t of cells) { const d = document.createElement("td"); d.textContent = t; row.append(d); }
+    return row;
+  }));
+}
 async function refresh() {
   try {
     const s = await (await fetch("setup/state")).json(), c = s.curtain;
@@ -90,11 +98,9 @@ async function refresh() {
     const doing = { closed: "Off.", setup: "Showing a test picture.", advertise: "Advertising.", ready: "Waiting for a player to start.", play: "Game in progress.", paused: "Game paused.", over: "Game over." }[s.phase];
     $("status").textContent = `${where} ${doing} Code: ${s.code}. Visitors: ${s.visitors}, in the queue: ${s.queue}. Best score: ${s.best}.`;
     picture = s.picture; draw();
-    $("games").replaceChildren(...s.games.map(n => {
-      const row = document.createElement("tr");
-      for (const t of [new Date(n.start).toLocaleString([], { dateStyle: "short", timeStyle: "short" }), `${n.seconds} s`, n.score, ENDS[n.end] || n.end]) { const d = document.createElement("td"); d.textContent = t; row.append(d); }
-      return row;
-    }));
+    table("games", s.games.map(n => [when(n.start), `${n.seconds} s`, n.score, ENDS[n.end] || n.end]));
+    table("visits", s.visits.map(n => [when(n.time), n.address, n.event === "game" ? `game, score ${n.score}` : n.event]));
+    $("visittable").hidden = !s.visits.length;
   } catch { $("status").textContent = "No connection to the game program."; }
   setTimeout(refresh, 300);
 }

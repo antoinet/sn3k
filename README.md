@@ -125,8 +125,16 @@ Five wrong codes block an address for up to a minute. The code keeps out people 
 {"start": "2027-01-01T18:04:11+01:00", "seconds": 73, "score": 12, "end": "crash", "side": "behind"}
 ```
 
-**Privacy.** The program stores no addresses, names or cookies. It keeps visitors' addresses in memory only to limit wrong codes and connections. Cloudflare carries the traffic and sees
+**Privacy.** By default, the program stores no addresses, names or cookies. It keeps visitors' addresses in memory only to limit wrong codes and connections. Cloudflare carries the traffic and sees
 the addresses.
+
+**Log of visitors' addresses.** Off by default; switch it on under *Visitors* on the setup page. Visits, wrong codes and finished games then go to
+`/var/lib/sn3k/visits.jsonl` with the full IP address. Entries are deleted after 30 days, and the game page tells visitors about it. IP addresses are personal data in many
+countries, so check which rules apply to you.
+
+```json
+{"time": "2027-01-01T18:04:11+01:00", "address": "203.0.113.9", "event": "game", "score": 12, "seconds": 73}
+```
 
 **Security.** The program runs as a user without rights who can write only to its own folder. Still, it takes data from strangers on a device in your network. Keep the
 Raspberry Pi updated, and use the guest network for it only if the curtain is in there as well.
@@ -141,6 +149,7 @@ Raspberry Pi updated, and use the guest network for it only if the curtain is in
 | `sn3k/curtain.py` | the curtain's network protocol ([explained here](https://github.com/antoinet/H70BC/blob/main/docs/pictures-and-animations.md)) |
 | `sn3k/server.py` | the two websites and the notifications |
 | `sn3k/config.py` | settings |
+| `sn3k/visits.py` | the optional log of addresses |
 | `sn3k/web/` | the pages |
 
 The tests play whole games against a simulated curtain: `python3 -m unittest`. They use the curtain's UDP ports, so stop the service first.

@@ -13,7 +13,7 @@ const TEXTS = {
     disconnected: n => `Your phone was away too long. Your score: ${n}`, closed: n => `The curtain is closing. Your score: ${n}`,
     left: n => `You stopped. Your score: ${n}`, record: "New record!",
     hours: t => `The curtain is asleep. It wakes up at ${t}.`, offline: "The curtain is off at the moment.", setup: "The curtain is being set up. Back in a moment.",
-    swap: "Swap left and right", connecting: "Connecting…", lost: "Connection lost. Trying again…", other: "The game is open in another tab.",
+    notice: "To prevent abuse, your IP address is stored for 30 days.", swap: "Swap left and right", connecting: "Connecting…", lost: "Connection lost. Trying again…", other: "The game is open in another tab.",
   },
   de: {
     code: "Gib den Code ein, der auf dem Vorhang steht", enter: "Spielen", wrong: "Dieser Code stimmt nicht. Er wechselt alle paar Minuten.",
@@ -28,7 +28,7 @@ const TEXTS = {
     disconnected: n => `Dein Handy war zu lange weg. Punkte: ${n}`, closed: n => `Der Vorhang schliesst. Punkte: ${n}`,
     left: n => `Du hast aufgehört. Punkte: ${n}`, record: "Neuer Rekord!",
     hours: t => `Der Vorhang schläft. Er wacht um ${t} auf.`, offline: "Der Vorhang ist gerade aus.", setup: "Der Vorhang wird eingerichtet. Gleich geht es weiter.",
-    swap: "Links und rechts tauschen", connecting: "Verbinden…", lost: "Verbindung verloren. Neuer Versuch…", other: "Das Spiel ist in einem anderen Tab offen.",
+    notice: "Zum Schutz vor Missbrauch wird deine IP-Adresse 30 Tage gespeichert.", swap: "Links und rechts tauschen", connecting: "Verbinden…", lost: "Verbindung verloren. Neuer Versuch…", other: "Das Spiel ist in einem anderen Tab offen.",
   },
   fr: {
     code: "Entre le code affiché sur le rideau", enter: "Jouer", wrong: "Ce code n’est pas le bon. Il change toutes les quelques minutes.",
@@ -43,7 +43,7 @@ const TEXTS = {
     disconnected: n => `Ton téléphone est resté absent trop longtemps. Score : ${n}`, closed: n => `Le rideau ferme. Score : ${n}`,
     left: n => `Tu as arrêté. Score : ${n}`, record: "Nouveau record !",
     hours: t => `Le rideau dort. Il se réveille à ${t}.`, offline: "Le rideau est éteint en ce moment.", setup: "Le rideau est en cours de réglage. Un instant.",
-    swap: "Inverser gauche et droite", connecting: "Connexion…", lost: "Connexion perdue. Nouvel essai…", other: "Le jeu est ouvert dans un autre onglet.",
+    notice: "Pour éviter les abus, ton adresse IP est conservée pendant 30 jours.", swap: "Inverser gauche et droite", connecting: "Connexion…", lost: "Connexion perdue. Nouvel essai…", other: "Le jeu est ouvert dans un autre onglet.",
   },
 };
 const lang = (navigator.languages || [navigator.language]).map(l => l.slice(0, 2)).find(l => TEXTS[l]) || "en";
@@ -110,6 +110,7 @@ addEventListener("pageshow", connect);
 function show(v) {
   const before = view; view = v;
   const on = (id, visible) => { $(id).hidden = !visible; };
+  on("notice", v && v.notice && v.screen !== "play"); $("notice").textContent = T.notice;
   const screen = v ? v.screen : "none", playing = screen === "play";
   const live = laptop.matches && board && (playing || screen === "over"), hint = laptop.matches ? "key" : "";
   document.body.classList.toggle("playing", playing || live);

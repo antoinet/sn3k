@@ -10,7 +10,9 @@ import time
 import unittest
 import urllib.request
 import zlib
+from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from aiohttp import ClientSession, WSMsgType, WSServerHandshakeError, web
 
@@ -19,6 +21,7 @@ from sn3k import config, draw
 from sn3k.arcade import Arcade
 from sn3k.curtain import Curtain
 from sn3k.server import Site
+from sn3k.visits import Visits
 
 ALWAYS = {"open_from": "00:00", "open_until": "00:00", "curtain_ip": "127.0.0.1", "start_speed": 9.0, "top_speed": 9.0}
 
@@ -113,7 +116,8 @@ class Play(unittest.IsolatedAsyncioTestCase):
     async def start(self, **settings):
         settings = config.check({**ALWAYS, **settings})
         self.curtain = Curtain("127.0.0.1", settings["brightness"])
-        self.arcade = Arcade(settings, self.curtain, self.data / "games.jsonl")
+        self.arcade = Arcade(settings, self.curtain, self.data / "games.jsonl",
+                             visits=Visits(self.data / "visits.jsonl", settings["log_addresses"]))
         self.site = Site(self.arcade, self.data / "config.json")
         self.arcade.notify = self.site.notify
         await self.curtain.open()
@@ -201,6 +205,32 @@ class Play(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(games[0]), {"start", "seconds", "score", "end", "side"})
         await phone.send(t="join")  # again, without a code
         await phone.until(screen="play")
+
+    async def test_addresses_are_logged_only_if_wanted(self):
+        await self.start()
+        file, v6 = self.data / "visits.jsonl", {"CF-Connecting-IP": "2001:db8::7"}
+        phone = await self.phone(headers={"CF-Connecting-IP": "203.0.113.9"})
+        self.assertFalse((await phone.until(screen="code"))["notice"])
+        self.assertFalse(file.exists())
+        self.arcade.configure(config.check({**ALWAYS, "log_addresses": True}))
+        phone = await self.phone(headers=v6)
+        await phone.until(screen="code", notice=True)
+        await phone.send(t="code", code="x")
+        await self.enter(phone)
+        await phone.until(phase="ready")
+        await phone.ws.close()
+        again = await self.phone(phone.token, headers=v6)  # the same visit
+        await again.send(t="turn", d="up")
+        await again.until(screen="over")
+        entries = [json.loads(line) for line in file.read_text().splitlines()]
+        self.assertEqual([e["event"] for e in entries], ["visit", "wrong code", "game"])
+        self.assertEqual({e["address"] for e in entries}, {"2001:db8::7"})
+        self.assertNotIn("address", self.arcade.read_log()[0])
+        async with self.client.get(self.urls[1] + "/setup/state") as r:
+            self.assertEqual(len((await r.json())["visits"]), 3)
+        forged = await self.phone(headers={"CF-Connecting-IP": "<b>x</b>"})
+        await forged.until(screen="code")
+        self.assertEqual(self.arcade.visits.last[-1]["address"], "unknown")
 
     async def test_wrong_codes(self):
         await self.start()
@@ -396,6 +426,23 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await phone.until(screen="over")
         times = [t for t, _ in self.fake.pictures]
         self.assertGreater(min(b - a for a, b in zip(times, times[1:])), 0.07)
+
+
+class OldVisits(unittest.TestCase):
+    def test_deleted_after_30_days(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, now = Path(folder) / "visits.jsonl", datetime.now().astimezone()
+            path.write_text("".join(json.dumps({"time": (now - timedelta(days=d)).isoformat(), "address": str(d), "event": "visit"}) + "\n"
+                                    for d in (31, 29, 0)) + '{"time": "20')
+            visits = Visits(path)
+            self.assertEqual([json.loads(line)["address"] for line in path.read_text().splitlines()], ["29", "0"])
+            visits.add("visit", "1.2.3.4")
+            self.assertEqual(len(path.read_text().splitlines()), 2, "switched off")
+            visits.enabled = True
+            with patch("sn3k.visits.MAX_BYTES", 1000):
+                for _ in range(200):
+                    visits.add("visit", "1.2.3.4")
+            self.assertLess(path.stat().st_size, 1100)
 
 
 class Program(unittest.TestCase):

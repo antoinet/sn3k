@@ -11,6 +11,7 @@ from . import config
 from .arcade import Arcade
 from .curtain import REPLY_PORT, Curtain
 from .server import Site
+from .visits import Visits
 
 log = logging.getLogger("sn3k")
 
@@ -27,7 +28,8 @@ def arguments():
 async def serve(args):
     settings = config.load(args.data / "config.json")
     curtain = Curtain(settings["curtain_ip"], settings["brightness"], args.simulate)
-    arcade = Arcade(settings, curtain, args.data / "games.jsonl")
+    visits = Visits(args.data / "visits.jsonl", settings["log_addresses"])
+    arcade = Arcade(settings, curtain, args.data / "games.jsonl", visits=visits)
     site = Site(arcade, args.data / "config.json")
     arcade.notify = site.notify
     try:

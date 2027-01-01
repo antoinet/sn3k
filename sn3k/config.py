@@ -26,6 +26,7 @@ DEFAULTS = {
     "max_game_seconds": 300,        # applies only while somebody is waiting
     "open_from": "07:00",
     "open_until": "22:00",          # same as open_from: always open
+    "log_addresses": False,         # keep visitors' IP addresses for 30 days, and tell them on the page
     "ntfy_topic": "",               # such as "https://ntfy.sh/long-random-name"; empty: no notifications
 }
 LIMITS = {"brightness": (1, 100), "start_speed": (1, 9), "top_speed": (1, 9), "idle_seconds": (5, 300),

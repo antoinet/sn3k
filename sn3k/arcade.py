@@ -30,6 +30,7 @@ class Visitor:
         self.side = side
         self.allowed_until = 0.0
         self.channel = None          # has send(dict); None while disconnected
+        self.address = None          # only for the optional log of visits
         self.watching = False        # wants the live view
         self.away_since = None
         self.last_result = None      # {"score": 3, "reason": "crash"} after a game
@@ -41,7 +42,8 @@ class Visitor:
 
 
 class Arcade:
-    def __init__(self, settings, curtain, log_path, notify=None, rng=None):
+    def __init__(self, settings, curtain, log_path, notify=None, rng=None, visits=None):
+        self.visits = visits
         self.settings, self.curtain, self.log_path = settings, curtain, log_path
         self.notify, self.rng = notify, rng or random.Random()
         self.field = config.field(settings)
@@ -62,6 +64,8 @@ class Arcade:
     # ------------------------------------------------------------ settings
     def configure(self, settings):
         self.settings, self.field = settings, config.field(settings)
+        if self.visits:
+            self.visits.enabled = settings["log_addresses"]
         self.curtain.configure(settings["curtain_ip"], settings["brightness"])
         self.update()
 
@@ -156,7 +160,7 @@ class Arcade:
     def view(self, v):
         """Everything a phone needs to draw its screen."""
         out = {"side": v.side, "swapped": v.side != self.settings["default_side"],
-               "best": self.best, "address": self.settings["address"]}
+               "notice": self.settings["log_addresses"], "best": self.best, "address": self.settings["address"]}
         if v is self.player:
             out.update(screen="play", phase=self.phase, score=self.game.score if self.game else 0)
         elif self.in_setup() or self.is_closed():
@@ -241,6 +245,8 @@ class Arcade:
     async def once(self):
         self.refresh_code()
         self.forget_old()
+        if self.visits:
+            self.visits.daily()
         if self.in_setup():
             self.phase = "setup"
             self.curtain.turn(True)
@@ -330,6 +336,8 @@ class Arcade:
             entry = {"start": started.isoformat(timespec="seconds"), "seconds": round(time.monotonic() - began),
                      "score": game.score, "end": reason, "side": visitor.side}
             self.write_log(entry)
+            if self.visits:
+                self.visits.add("game", visitor.address, score=game.score, seconds=entry["seconds"])
             log.info("Game over: score %s, %s", game.score, reason)
             record = game.score > self.best
             self.best = max(self.best, game.score)
