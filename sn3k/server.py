@@ -4,9 +4,11 @@ public   the game, reached through the tunnel. Listens on this computer only.
 private  the same game plus the setup page, for the home network. Never connect the tunnel to it.
 """
 import asyncio
+import hashlib
 import ipaddress
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -129,6 +131,20 @@ class Site:
             return web.FileResponse(WEB / name)
         return handler
 
+    def page(self, name):
+        """An HTML page whose scripts and styles carry a version, as in game.js?v=1a2b3c4d.
+
+        Cloudflare tells browsers to keep them for hours, whatever we say. With a new address after every change,
+        a new page never meets an old script.
+        """
+        def versioned(match):
+            return f"{match[1]}?v={hashlib.sha256((WEB / match[1]).read_bytes()).hexdigest()[:8]}"
+        text = re.sub(r'(?<=")(\w+\.(?:js|css))(?=")', versioned, (WEB / name).read_text("utf-8"))
+
+        async def handler(_):
+            return web.Response(text=text, content_type="text/html")
+        return handler
+
     async def socket(self, request):
         if not same_site(request):
             raise web.HTTPForbidden(text="Wrong site.")
@@ -218,7 +234,7 @@ class Site:
         return app
 
     def add_game(self, app):
-        app.router.add_get("/", self.file("index.html"))
+        app.router.add_get("/", self.page("index.html"))
         for name in ("game.js", "style.css"):
             app.router.add_get("/" + name, self.file(name))
         app.router.add_get("/ws", self.socket)
@@ -227,7 +243,7 @@ class Site:
     def private(self):
         app = web.Application(middlewares=[harden, only_from_home], client_max_size=10000)
         self.add_game(app)
-        app.router.add_get("/setup", self.file("setup.html"))
+        app.router.add_get("/setup", self.page("setup.html"))
         app.router.add_get("/setup.js", self.file("setup.js"))
         app.router.add_get("/setup/state", self.state)
         app.router.add_post("/setup/save", self.save)

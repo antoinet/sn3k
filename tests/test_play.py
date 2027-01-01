@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -24,6 +25,7 @@ from sn3k.highscores import Highscores
 from sn3k.server import Site
 from sn3k.visits import Visits
 
+ROOT = Path(__file__).parent.parent
 ALWAYS = {"open_from": "00:00", "open_until": "00:00", "curtain_ip": "127.0.0.1", "start_speed": 9.0, "top_speed": 9.0}
 
 
@@ -464,6 +466,17 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await phone.send(t="join", name="other")  # no renaming during a game
         await asyncio.sleep(0.1)
         self.assertEqual(self.arcade.player.name, "ok")
+
+    async def test_scripts_have_a_version(self):
+        await self.start()
+        for url, names in ((self.urls[0] + "/", ("style.css", "game.js")), (self.urls[1] + "/setup", ("style.css", "setup.js"))):
+            async with self.client.get(url) as r:
+                page = await r.text()
+            for name in names:
+                address = re.search(r'"(%s\?v=[0-9a-f]{8})"' % re.escape(name), page)[1]
+                async with self.client.get(url.rsplit("/", 1)[0] + "/" + address) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(await r.read(), (ROOT / "sn3k/web" / name).read_bytes())
 
     async def test_other_sites_cannot_connect(self):
         await self.start()
