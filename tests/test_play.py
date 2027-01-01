@@ -216,12 +216,15 @@ class Play(unittest.IsolatedAsyncioTestCase):
         view = await phone.until(screen="over")
         self.assertEqual(view["reason"], "crash")
         self.assertTrue(view["allowed"])
-        self.assertEqual(len(hits), 1)
+        self.assertEqual([text for text, _ in hits], ["Somebody started a game on your curtain."])
         games = self.arcade.read_log()
         self.assertEqual(len(games), 1)
-        self.assertEqual(set(games[0]), {"start", "seconds", "score", "end", "side"})
-        await phone.send(t="join")  # again, without a code
-        await phone.until(screen="play")
+        self.assertEqual(set(games[0]), {"start", "seconds", "score", "end", "side", "name"})
+        self.assertIsNone(games[0]["name"])
+        await phone.send(t="join", name="Ada_1")  # again, without a code
+        await self.play_to_the_end(phone, 3)
+        self.assertEqual(hits[1][0], "Ada_1 started a game on your curtain.")
+        self.assertEqual(self.arcade.read_log()[1]["name"], "Ada_1")
 
     async def test_addresses_are_logged_only_if_wanted(self):
         await self.start()
@@ -233,7 +236,7 @@ class Play(unittest.IsolatedAsyncioTestCase):
         phone = await self.phone(headers=v6)
         await phone.until(screen="code", notice=True)
         await phone.send(t="code", code="x")
-        await self.enter(phone)
+        await phone.send(t="code", code=self.arcade.codes[0], name="Ada_1")
         await phone.until(phase="ready")
         await phone.ws.close()
         again = await self.phone(phone.token, headers=v6)  # the same visit
@@ -241,6 +244,7 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await again.until(screen="over")
         entries = [json.loads(line) for line in file.read_text().splitlines()]
         self.assertEqual([e["event"] for e in entries], ["visit", "wrong code", "game"])
+        self.assertEqual(entries[2]["name"], "Ada_1")
         self.assertEqual({e["address"] for e in entries}, {"2001:db8::7"})
         self.assertNotIn("address", self.arcade.read_log()[0])
         async with self.client.get(self.urls[1] + "/setup/state") as r:

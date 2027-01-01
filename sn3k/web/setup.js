@@ -98,8 +98,8 @@ async function refresh() {
     const doing = { closed: "Off.", setup: "Showing a test picture.", advertise: "Advertising.", ready: "Waiting for a player to start.", play: "Game in progress.", paused: "Game paused.", over: "Game over." }[s.phase];
     $("status").textContent = `${where} ${doing} Code: ${s.code}. Visitors: ${s.visitors}, in the queue: ${s.queue}. Best score: ${s.best}.`;
     picture = s.picture; draw();
-    table("games", s.games.map(n => [when(n.start), `${n.seconds} s`, n.score, ENDS[n.end] || n.end]));
-    table("visits", s.visits.map(n => [when(n.time), n.address, n.event === "game" ? `game, score ${n.score}` : n.event]));
+    table("games", s.games.map(n => [when(n.start), n.name || "", `${n.seconds} s`, n.score, ENDS[n.end] || n.end]));
+    table("visits", s.visits.map(n => [when(n.time), n.address, n.event === "game" ? `game${n.name ? " by " + n.name : ""}, score ${n.score}` : n.event]));
     $("scoresection").hidden = !s.scores.length;
     if (JSON.stringify(s.scores) !== shownScores) {  // redraw only on changes, so that a button is not replaced under the finger
       shownScores = JSON.stringify(s.scores);

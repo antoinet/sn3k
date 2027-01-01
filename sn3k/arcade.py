@@ -358,16 +358,17 @@ class Arcade:
             reason = self.interrupted(visitor) or ("left" if self.gone(visitor) else None)
         if not reason:
             started, began = datetime.now().astimezone(), time.monotonic()
-            log.info("A game started")
+            log.info("%s started a game", name or "Somebody")
             if self.notify:
-                self.notify()
+                self.notify(name)
             reason = await self.moves(visitor, game, began)
             entry = {"start": started.isoformat(timespec="seconds"), "seconds": round(time.monotonic() - began),
-                     "score": game.score, "end": reason, "side": visitor.side}
+                     "score": game.score, "end": reason, "side": visitor.side,
+                     "name": name}
             self.write_log(entry)
             if self.visits:
-                self.visits.add("game", visitor.address, score=game.score, seconds=entry["seconds"])
-            log.info("Game over: score %s, %s", game.score, reason)
+                self.visits.add("game", visitor.address, name=name, score=game.score, seconds=entry["seconds"])
+            log.info("Game over: %s, score %s, %s", name or "no nickname", game.score, reason)
             record = game.score > self.best
             self.best = max(self.best, game.score)
             visitor.last_result = {"score": game.score, "reason": reason, "record": record}

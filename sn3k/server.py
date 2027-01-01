@@ -311,10 +311,10 @@ class Site:
         await self.push("Test: notifications work.")
         return web.json_response({"error": self.notify_error} if self.notify_error else {})
 
-    def notify(self):
+    def notify(self, name=None):
         """Called when a game starts. Runs on its own, so a slow server cannot delay the game."""
         if self.arcade.settings["ntfy_topic"]:
-            task = asyncio.ensure_future(self.push("Somebody started a game on your curtain."))
+            task = asyncio.ensure_future(self.push(f"{name or 'Somebody'} started a game on your curtain."))
             self.tasks.add(task)
             task.add_done_callback(self.tasks.discard)
 

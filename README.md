@@ -85,7 +85,7 @@ You can already play in your own network, at `http://raspberrypi.local:8001/`.
 3. In the app, subscribe to the same topic: the part after `https://ntfy.sh/`.
 4. Tap **Send a test**.
 
-Anyone who knows the topic can read the messages and send their own, so keep it to yourself. The messages say only that a game has started.
+Anyone who knows the topic can read the messages and send their own, so keep it to yourself. The messages say that a game has started and give the player's nickname, if there is one.
 
 ### Put it on the internet
 
@@ -128,10 +128,11 @@ from A to Z, digits, `-` and `_`; the server refuses anything else. Nobody check
 **Log.** One line per game in `/var/lib/sn3k/games.jsonl`:
 
 ```json
-{"start": "2027-01-01T18:04:11+01:00", "seconds": 73, "score": 12, "end": "crash", "side": "behind"}
+{"start": "2027-01-01T18:04:11+01:00", "seconds": 73, "score": 12, "end": "crash", "side": "behind", "name": "Ada_1"}
 ```
 
-**Privacy.** By default, the program stores no addresses or cookies, and only the nicknames that players enter for the high scores. It keeps visitors' addresses in memory only to limit wrong codes and connections. Cloudflare carries the traffic and sees
+**Privacy.** By default, the program stores no addresses or cookies, and only the nicknames that players enter. They appear in the
+high scores, in the log of games and in your notifications. It keeps visitors' addresses in memory only to limit wrong codes and connections. Cloudflare carries the traffic and sees
 the addresses.
 
 **Log of visitors' addresses.** Off by default; switch it on under *Visitors* on the setup page. Visits, wrong codes and finished games then go to
@@ -139,7 +140,7 @@ the addresses.
 countries, so check which rules apply to you.
 
 ```json
-{"time": "2027-01-01T18:04:11+01:00", "address": "203.0.113.9", "event": "game", "score": 12, "seconds": 73}
+{"time": "2027-01-01T18:04:11+01:00", "address": "203.0.113.9", "event": "game", "name": "Ada_1", "score": 12, "seconds": 73}
 ```
 
 **Security.** The program runs as a user without rights who can write only to its own folder. Still, it takes data from strangers on a device in your network. Keep the
