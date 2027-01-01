@@ -201,10 +201,10 @@ function drawScores() {
   $("scores").hidden = !scores.length || !!view && view.screen === "play";
   $("scorestitle").textContent = T.scores;
   for (const id of ["thname", "thpoints", "thtime"]) $(id).textContent = T[id];
-  const mine = view && view.screen === "over" && view.name ? view.name.toLowerCase() : null;
+  const mine = view && view.screen === "over" && view.entry;
   $("scorerows").replaceChildren(...scores.map((s, i) => {
     const row = document.createElement("tr");
-    row.classList.toggle("mine", s.name.toLowerCase() === mine);
+    row.classList.toggle("mine", !!mine && s.time === mine && s.name === view.name && s.score === view.score);
     for (const text of [i + 1, s.name, s.score, new Date(s.time).toLocaleString(navigator.language, { dateStyle: "short", timeStyle: "short" })]) {
       const cell = document.createElement("td");
       cell.textContent = text; row.append(cell);

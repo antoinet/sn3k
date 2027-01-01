@@ -309,8 +309,8 @@ class Site:
 
     async def remove_score(self, request):
         """For nicknames that should not be public."""
-        name = (await self.body(request)).get("name")
-        if not self.arcade.highscores or not self.arcade.highscores.remove(name):
+        entry = await self.body(request)
+        if not self.arcade.highscores or not self.arcade.highscores.remove(entry):
             return web.json_response({"error": "No such entry."}, status=404)
         self.arcade.send_scores()
         return web.json_response({})

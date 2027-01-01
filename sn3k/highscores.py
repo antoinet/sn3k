@@ -1,4 +1,4 @@
-"""The public list of high scores: one entry per nickname, at most 30.
+"""The public list of the 30 highest scores. A nickname can appear several times.
 
 Nicknames come from strangers and are shown to strangers. Everything that is not on the short list of allowed
 characters is refused here, when a name arrives and again when the file is read. The pages also insert names as
@@ -52,16 +52,7 @@ class Highscores:
             except ValueError:
                 log.warning("Skipped an invalid high score")
 
-    def _find(self, name):
-        """Upper and lower case count as the same player."""
-        return next((e for e in self.entries if e["name"].lower() == name.lower()), None)
-
     def _insert(self, entry):
-        old = self._find(entry["name"])
-        if old:
-            if old["score"] > entry["score"]:
-                return False
-            self.entries.remove(old)
         # In a tie, the newer score goes first.
         place = next((i for i, e in enumerate(self.entries) if e["score"] <= entry["score"]), len(self.entries))
         self.entries.insert(place, entry)
@@ -69,21 +60,23 @@ class Highscores:
         return place < MAX_ENTRIES
 
     def add(self, name, score):
-        """Returns True if the list changed."""
+        """Returns the new entry, or None if the score did not make it into the list."""
         name = check_name(name)
         if score < 1:
-            return False
-        changed = self._insert({"name": name, "score": score, "time": datetime.now().astimezone().isoformat(timespec="seconds")})
-        if changed:
-            self._save()
-        return changed
+            return None
+        entry = {"name": name, "score": score, "time": datetime.now().astimezone().isoformat(timespec="seconds")}
+        if not self._insert(entry):
+            return None
+        self._save()
+        return entry
 
-    def remove(self, name):
-        entry = self._find(name) if isinstance(name, str) else None
-        if entry:
-            self.entries.remove(entry)
-            self._save()
-        return entry is not None
+    def remove(self, entry):
+        """Takes an entry as in the list, because a nickname can appear several times."""
+        if entry not in self.entries:
+            return False
+        self.entries.remove(entry)
+        self._save()
+        return True
 
     def _save(self):
         try:

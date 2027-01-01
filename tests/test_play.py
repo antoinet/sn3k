@@ -448,7 +448,7 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.2)
         self.assertEqual(watcher.view["screen"], "code", "a nickname does not replace the code")
         self.assertEqual(Highscores(self.data / "highscores.json").entries, phone.scores)
-        for body, status in (({"name": ["Ada_1"]}, 404), ({}, 404), ({"name": "ada_1"}, 200)):
+        for body, status in (({"name": ["Ada_1"]}, 404), ({}, 404), ({"name": "Ada_1"}, 404), (dict(phone.scores[0]), 200)):
             async with self.client.post(self.urls[1] + "/setup/remove", json=body) as r:
                 self.assertEqual(r.status, status)
         async with self.client.post(self.urls[0] + "/setup/remove", json={"name": "x"}) as r:
@@ -473,6 +473,22 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(2.5)
         self.assertNotIn(face, phone.frames, "fireworks instead")
         self.assertGreater(len(phone.frames), 50)
+        self.arcade.highscores.entries = [{"name": "x", "score": 50, "time": "2027-01-01T00:00:00+01:00"}] * 30
+        for end in ("crash", "left"):
+            phone.frames.clear()
+            await phone.send(t="join", name="Ada_1")
+            await phone.until(phase="ready")
+            await phone.send(t="turn", d="up")
+            await phone.until(phase="play")
+            self.arcade.game.score = 5
+            if end == "left":
+                await phone.send(t="leave")
+            await phone.until(screen="over", reason=end)
+            await asyncio.sleep(1.5)
+            self.assertIn(face, phone.frames)
+            self.assertLess(len(phone.frames), 45, "no fireworks")
+            fallen = phone.frames[:phone.frames.index(face)]
+            self.assertGreater(len(fallen), 8, "the snake falls apart first")
 
     async def test_bad_nicknames_do_not_start_a_game(self):
         await self.start()

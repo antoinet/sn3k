@@ -36,18 +36,13 @@ def panes(visible):
     return out
 
 
-def crash(snake, field, rng=random):
-    """A shock wave runs out from the head, then the snake falls apart."""
+def fall_apart(snake, field, rng=random):
+    """The snake flashes, then its pieces drop out of the picture. Shown at the end of every game."""
     snake, pictures = list(snake), []
-    hx, hy = snake[0]
-    for i in range(9):
-        stage, radius = Stage(field), 1 + i * 1.7
-        for y in range(draw.SIZE):
-            for x in range(draw.SIZE):
-                if abs(math.hypot(x - hx, y - hy) - radius) < 0.8:
-                    stage.dot(x, y, shade(draw.YELLOW if i < 3 else draw.RED, i // 3))
+    for color in (draw.WHITE, draw.RED, draw.WHITE, draw.RED, draw.RED):
+        stage = Stage(field)
         for cell in snake:
-            stage.dot(*cell, draw.WHITE if i in (0, 2) else draw.RED)
+            stage.dot(*cell, color)
         pictures.append(stage.picture())
     drift = [rng.uniform(-1.5, 1.5) for _ in snake]
     delay = [rng.uniform(0, 0.5) for _ in snake]

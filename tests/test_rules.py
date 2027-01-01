@@ -182,7 +182,7 @@ class Animations(unittest.TestCase):
                   (("", ""), ("0, 9, 18-19", "8, 17-19"), ("0-6, 13-19", "0-5, 14-19"), ("1, 3, 5, 7, 9", "2, 4, 6"))]
         for field in fields:
             snake = [(field.right, y) for y in range(field.top, field.bottom + 1)]
-            for pictures in (animations.crash(snake, field), animations.sad_face(field), animations.fireworks(field)):
+            for pictures in (animations.fall_apart(snake, field), animations.sad_face(field), animations.fireworks(field)):
                 self.assertTrue(all(field.visible(c) for p in pictures for c in lit(p)))
                 self.assertGreater(len(set(pictures)), 3)
                 for picture in pictures:
@@ -205,14 +205,14 @@ class Scores(unittest.TestCase):
         for name, score in (("a", 5), ("b", 5), ("c", 9), ("d", 5)):
             self.assertTrue(self.scores.add(name, score))
         self.assertEqual(self.order(), [("c", 9), ("d", 5), ("b", 5), ("a", 5)])
-        self.assertTrue(self.scores.add("A", 5), "also against the own score")
-        self.assertEqual(self.order(), [("c", 9), ("A", 5), ("d", 5), ("b", 5)])
 
-    def test_one_entry_per_player(self):
-        self.scores.add("Ada", 5)
-        self.assertFalse(self.scores.add("ADA", 4))
-        self.assertTrue(self.scores.add("ada", 6))
-        self.assertEqual(self.order(), [("ada", 6)])
+    def test_a_player_can_have_several_entries(self):
+        for score in (16, 14, 16):
+            self.assertTrue(self.scores.add("Ada", score))
+        self.assertEqual(self.order(), [("Ada", 16), ("Ada", 16), ("Ada", 14)])
+        self.assertFalse(self.scores.remove({"name": "Ada"}))
+        self.assertTrue(self.scores.remove(dict(self.scores.entries[2])))
+        self.assertEqual(self.order(), [("Ada", 16), ("Ada", 16)])
 
     def test_thirty_at_most(self):
         for i in range(30):

@@ -107,7 +107,7 @@ async function refresh() {
       [...$("scorelist").rows].forEach((row, i) => {
         const button = document.createElement("button"), name = s.scores[i].name;
         button.type = "button"; button.textContent = "Remove"; button.setAttribute("aria-label", "Remove " + name);
-        button.onclick = () => { if (confirm(`Remove ${name} from the high scores?`)) post("setup/remove", { name }); };
+        button.onclick = () => { if (confirm(`Remove ${name} with ${s.scores[i].score} points from the high scores?`)) post("setup/remove", s.scores[i]); };
         row.lastChild.append(button);
       });
     }

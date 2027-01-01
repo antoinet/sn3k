@@ -374,8 +374,9 @@ class Arcade:
             self.best = max(self.best, game.score)
             visitor.last_result = {"score": game.score, "reason": reason, "record": record}
             visitor.allowed_until = time.monotonic() + ALLOWED_FOR
-            placed = bool(self.highscores) and self.highscores.add(name, game.score)
+            placed = self.highscores.add(name, game.score) if self.highscores else None
             if placed:
+                visitor.last_result["entry"] = placed["time"]  # so that the page can mark it
                 self.send_scores()
         elif reason == "idle":
             visitor.last_result = {"score": 0, "reason": "idle", "record": False}
@@ -383,7 +384,7 @@ class Arcade:
         self.phase = "over"
         self.update()
         if started and reason != "closed":
-            await self.show_end(game, visitor, reason, placed)
+            await self.show_end(game, visitor, placed is not None)
 
     def gone(self, visitor):
         """True once the phone has been away for too long."""
@@ -429,17 +430,10 @@ class Arcade:
             due = max(due + 1 / speed, time.monotonic())
             await asyncio.sleep(due - time.monotonic())
 
-    async def show_end(self, game, visitor, reason, placed):
+    async def show_end(self, game, visitor, placed):
         """How the game ended, without words: fireworks for a place in the high scores, otherwise a sad face."""
-        pictures = []
-        if reason == "crash":
-            pictures += animations.crash(game.snake, self.field)
-        if placed or game.won:
-            pictures += animations.fireworks(self.field)
-        elif reason == "crash":
-            pictures += animations.sad_face(self.field)
-        else:
-            pictures += [draw.game(game, blink=i // 2 % 2 == 1, dead=True) for i in range(12)]
+        pictures = animations.fall_apart(game.snake, self.field)
+        pictures += animations.fireworks(self.field) if placed else animations.sad_face(self.field)
         score = draw.text([str(game.score)], [draw.YELLOW], self.field, visitor.side == "behind")
         pictures += [score] * round(SCORE_SECONDS / FRAME)
         shown = None

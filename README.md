@@ -15,7 +15,7 @@ Anyone who sees it can open the page on a phone and steer the snake.
   behind the frame at the edge.
 - **Works from both sides.** You choose where most players stand. A player on the other side can swap left and right.
 - **Queues** players and lets a phone return to its game after a lost connection.
-- **Keeps high scores** of the 30 best players. Everybody can see them on the page, also without a code.
+- **Keeps the 30 highest scores.** Everybody can see them on the page, also without a code.
 - **Logs** every game and, if you like, sends a **notification** to your phone when one starts.
 - **Sleeps** at night.
 
@@ -115,13 +115,13 @@ Settings and the log are in `/var/lib/sn3k` and stay as they are.
 **Codes.** A new code appears every five minutes, and the previous one stays valid for another five. After a game, the same phone can play again for ten minutes without a code.
 Five wrong codes block an address for up to a minute. The code keeps out people who cannot see the curtain. It cannot stop somebody from passing it on.
 
-**When a game ends.** After a crash, a shock wave runs over the curtain, the snake falls apart, and a sad face appears. A place in the high scores gets fireworks instead. Games end with a crash, 20 seconds without input, or 10 seconds without a connection. While others wait, a game lasts five minutes at most. Most of these times are on the setup page.
+**When a game ends.** The snake falls apart. Then there are fireworks for a place in the high scores, or otherwise a sad face. Games end with a crash, 20 seconds without input, or 10 seconds without a connection. While others wait, a game lasts five minutes at most. Most of these times are on the setup page.
 
 **Turning the curtain off by hand.** If you turn it off in the Govee app, the game pauses and the page says so. Turn it on in the app to go on. Otherwise, it comes back at the next opening time.
 
 **Pictures from the Govee app** are replaced as long as this program runs. Stop it with `sudo systemctl stop sn3k`, which also turns the curtain off.
 
-**High scores.** One entry per nickname, with the best result; upper and lower case count as the same. In a tie, the newer score is ahead. Nicknames may have up to 12 letters
+**High scores.** The 30 highest scores; a nickname can appear several times. In a tie, the newer score is ahead. Nicknames may have up to 12 letters
 from A to Z, digits, `-` and `_`; the server refuses anything else. Nobody checks who is behind a nickname. Remove unsuitable ones on the setup page. The list is in
 `/var/lib/sn3k/highscores.json`.
 
