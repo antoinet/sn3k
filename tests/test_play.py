@@ -17,6 +17,7 @@ from unittest.mock import patch
 
 from aiohttp import ClientSession, WSMsgType, WSServerHandshakeError, web
 
+from sn3k import animations
 from sn3k import arcade as arcade_module
 from sn3k import config, draw
 from sn3k.arcade import Arcade
@@ -77,7 +78,7 @@ class FakeCurtain(asyncio.DatagramProtocol):
 class Phone:
     def __init__(self, ws):
         self.ws, self.view, self.token, self.problem, self.boards = ws, {}, None, None, []
-        self.scores = None
+        self.scores, self.frames = None, []
         self.reader = asyncio.ensure_future(self.read())
 
     async def read(self):
@@ -90,6 +91,8 @@ class Phone:
                     self.token = m["token"]
                 elif m["t"] == "board":
                     self.boards.append(m)
+                elif m["t"] == "frame":
+                    self.frames.append(bytes.fromhex(m["picture"]))
                 elif m["t"] == "scores":
                     self.scores = m["scores"]
                 elif m["t"] in ("code", "name"):
@@ -109,8 +112,8 @@ class Phone:
 
 class Play(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.saved = {n: getattr(arcade_module, n) for n in ("SCORE_SECONDS", "CODE_BETWEEN_GAMES")}
-        arcade_module.SCORE_SECONDS, arcade_module.CODE_BETWEEN_GAMES = 0.3, 0.5
+        self.saved = {n: getattr(arcade_module, n) for n in ("SCORE_SECONDS", "CODE_BETWEEN_GAMES", "FRAME")}
+        arcade_module.SCORE_SECONDS, arcade_module.CODE_BETWEEN_GAMES, arcade_module.FRAME = 0.3, 0.5, 0.02
         self.folder = tempfile.TemporaryDirectory()
         self.data = Path(self.folder.name)
         loop = asyncio.get_running_loop()
@@ -165,7 +168,7 @@ class Play(unittest.IsolatedAsyncioTestCase):
 
     async def enter(self, phone):
         await phone.until(screen="code")
-        await phone.send(t="code", code=self.arcade.codes[0])
+        await phone.send(t="code", code=self.arcade.codes[0], name="Tester")
 
     async def test_advertises_address_and_code(self):
         names = ("ADDRESS_SECONDS", "ENDING_SECONDS", "CODE_SECONDS")
@@ -218,11 +221,11 @@ class Play(unittest.IsolatedAsyncioTestCase):
         view = await phone.until(screen="over")
         self.assertEqual(view["reason"], "crash")
         self.assertTrue(view["allowed"])
-        self.assertEqual([text for text, _ in hits], ["Somebody started a game on your curtain."])
+        self.assertEqual([text for text, _ in hits], ["Tester started a game on your curtain."])
         games = self.arcade.read_log()
         self.assertEqual(len(games), 1)
         self.assertEqual(set(games[0]), {"start", "seconds", "score", "end", "side", "name"})
-        self.assertIsNone(games[0]["name"])
+        self.assertEqual(games[0]["name"], "Tester")
         await phone.send(t="join", name="Ada_1")  # again, without a code
         await self.play_to_the_end(phone, 3)
         self.assertEqual(hits[1][0], "Ada_1 started a game on your curtain.")
@@ -237,7 +240,7 @@ class Play(unittest.IsolatedAsyncioTestCase):
         self.arcade.configure(config.check({**ALWAYS, "log_addresses": True}))
         phone = await self.phone(headers=v6)
         await phone.until(screen="code", notice=True)
-        await phone.send(t="code", code="x")
+        await phone.send(t="code", code="x", name="Tester")
         await phone.send(t="code", code=self.arcade.codes[0], name="Ada_1")
         await phone.until(phase="ready")
         await phone.ws.close()
@@ -262,12 +265,12 @@ class Play(unittest.IsolatedAsyncioTestCase):
         phone = await self.phone()
         await phone.until(screen="code")
         for _ in range(5):
-            await phone.send(t="code", code=wrong)
-        await phone.send(t="code", code=right)
+            await phone.send(t="code", code=wrong, name="Tester")
+        await phone.send(t="code", code=right, name="Tester")
         await asyncio.sleep(0.2)
         self.assertEqual(phone.problem, "wait")
         self.assertEqual(phone.view["screen"], "code")
-        await phone.send(t="join")
+        await phone.send(t="join", name="Tester")
         await asyncio.sleep(0.1)
         self.assertEqual(phone.view["screen"], "code", "joining needs a code")
         other = await self.phone(headers={"CF-Connecting-IP": "203.0.113.9"})
@@ -437,9 +440,10 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.1)
         self.assertEqual(watcher.scores, phone.scores, "visible without a code")
         self.assertEqual(watcher.view["screen"], "code")
-        await phone.send(t="join", name="")
-        await self.play_to_the_end(phone, 9)
-        self.assertEqual(len(self.arcade.highscores.entries), 1, "no nickname, no entry")
+        for message in ({}, {"name": ""}):
+            await phone.send(t="join", **message)
+            await asyncio.sleep(0.1)
+            self.assertEqual((phone.problem, phone.view["screen"]), ("name", "over"), "no game without a nickname")
         await watcher.send(t="join", name="Eve")
         await asyncio.sleep(0.2)
         self.assertEqual(watcher.view["screen"], "code", "a nickname does not replace the code")
@@ -452,11 +456,29 @@ class Play(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.1)
         self.assertEqual(watcher.scores, [])
 
+    async def test_end_without_words(self):
+        await self.start()
+        phone = await self.phone()
+        await phone.send(t="watch")
+        await self.enter(phone)
+        await self.play_to_the_end(phone, 0)
+        await asyncio.sleep(1.5)
+        field, score = self.arcade.field, draw.text(["0"], [draw.YELLOW], self.arcade.field, True)
+        face = animations.sad_face(field)[0]
+        self.assertIn(face, phone.frames)
+        self.assertEqual(phone.frames[-1], score)
+        phone.frames.clear()
+        await phone.send(t="join", name="Ada_1")
+        await self.play_to_the_end(phone, 5)
+        await asyncio.sleep(2.5)
+        self.assertNotIn(face, phone.frames, "fireworks instead")
+        self.assertGreater(len(phone.frames), 50)
+
     async def test_bad_nicknames_do_not_start_a_game(self):
         await self.start()
         phone = await self.phone()
         await phone.until(screen="code")
-        for name in ("<b>x</b>", "a b", "x" * 13, "\u00e4", "\u0430dmin", "a\n", "a\0", "---", None, 5, ["a"], {"a": 1}, True):
+        for name in ("<b>x</b>", "a b", "x" * 13, "\u00e4", "\u0430dmin", "a\n", "a\0", "---", "", None, 5, ["a"], {"a": 1}, True):
             phone.problem = None
             await phone.send(t="code", code=self.arcade.codes[0], name=name)
             await asyncio.sleep(0.06)

@@ -16,9 +16,7 @@ LETTER_OR_DIGIT = re.compile(r"[A-Za-z0-9]")
 
 
 def check_name(value):
-    """Returns the nickname, or None for an empty one. Raises ValueError for everything else."""
-    if value == "":
-        return None
+    """Returns the nickname if it is valid, otherwise raises ValueError."""
     if not isinstance(value, str) or not NAME.fullmatch(value) or not LETTER_OR_DIGIT.search(value):
         raise ValueError("Not a valid nickname.")
     return value
@@ -29,7 +27,7 @@ def check_entry(entry):
     if not isinstance(entry, dict):
         raise ValueError("Not an entry.")
     name, score, time = check_name(entry.get("name")), entry.get("score"), entry.get("time")
-    if name is None or type(score) is not int or not 1 <= score <= 400 or not isinstance(time, str):
+    if type(score) is not int or not 1 <= score <= 400 or not isinstance(time, str):
         raise ValueError("Not an entry.")
     moment = datetime.fromisoformat(time)
     if moment.tzinfo is None:
@@ -73,7 +71,7 @@ class Highscores:
     def add(self, name, score):
         """Returns True if the list changed."""
         name = check_name(name)
-        if name is None or score < 1:
+        if score < 1:
             return False
         changed = self._insert({"name": name, "score": score, "time": datetime.now().astimezone().isoformat(timespec="seconds")})
         if changed:

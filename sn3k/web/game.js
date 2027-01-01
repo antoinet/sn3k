@@ -1,7 +1,7 @@
 "use strict";
 const TEXTS = {
   en: {
-    name: "Use only letters from A to Z, digits, - and _, 12 at most.", nickname: "Nickname (optional)", scores: "High scores", thname: "Player", thpoints: "Points", thtime: "When",
+    name: "Use only letters from A to Z, digits, - and _, 12 at most.", nickname: "Nickname", scores: "High scores", thname: "Player", thpoints: "Points", thtime: "When",
     code: "Enter the code shown on the curtain", enter: "Play", wrong: "That code is not right. Codes change every few minutes.",
     wait: "Too many wrong codes. Wait a minute, then try again.", busycode: "Somebody is playing. The code appears after the game.",
     start: "Steer the snake with your phone. Look at the curtain while you play.", go: "Play",
@@ -9,7 +9,7 @@ const TEXTS = {
     keystart: "Steer the snake with the arrow keys.", keyready: "Press an arrow key to start", keyplay: "Steer with the arrow keys", keypaused: "Paused. Press an arrow key to go on.",
     ready: "Swipe or tap to start", play: "Swipe or tap", paused: "Paused. Swipe or tap to go on.",
     leave: "Stop", leavequeue: "Leave the queue", again: "Play again", newcode: "Enter a new code", best: n => `Best ${n}`,
-    crash: n => `Game over. Your score: ${n}`, won: n => `You filled the whole window! Your score: ${n}`,
+    crash: n => `Your score: ${n}`, won: n => `You filled the whole window! Your score: ${n}`,
     idle: n => `The game ended because you did not steer. Your score: ${n}`, time: n => `Time is up, others are waiting. Your score: ${n}`,
     disconnected: n => `Your phone was away too long. Your score: ${n}`, closed: n => `The curtain is closing. Your score: ${n}`,
     left: n => `You stopped. Your score: ${n}`, record: "New record!",
@@ -17,7 +17,7 @@ const TEXTS = {
     notice: "To prevent abuse, your IP address is stored for 30 days.", swap: "Swap left and right", connecting: "Connecting…", lost: "Connection lost. Trying again…", other: "The game is open in another tab.",
   },
   de: {
-    name: "Nur Buchstaben von A bis Z, Ziffern, - und _, höchstens 12.", nickname: "Spitzname (freiwillig)", scores: "Bestenliste", thname: "Name", thpoints: "Punkte", thtime: "Wann",
+    name: "Nur Buchstaben von A bis Z, Ziffern, - und _, höchstens 12.", nickname: "Spitzname", scores: "Bestenliste", thname: "Name", thpoints: "Punkte", thtime: "Wann",
     code: "Gib den Code ein, der auf dem Vorhang steht", enter: "Spielen", wrong: "Dieser Code stimmt nicht. Er wechselt alle paar Minuten.",
     wait: "Zu viele falsche Codes. Warte eine Minute und versuche es noch einmal.", busycode: "Gerade spielt jemand. Der Code erscheint nach dem Spiel.",
     start: "Steuere die Schlange mit dem Handy. Schau beim Spielen auf den Vorhang.", go: "Spielen",
@@ -25,7 +25,7 @@ const TEXTS = {
     keystart: "Steuere die Schlange mit den Pfeiltasten.", keyready: "Drücke eine Pfeiltaste zum Start", keyplay: "Steuere mit den Pfeiltasten", keypaused: "Pause. Drücke eine Pfeiltaste, um weiterzuspielen.",
     ready: "Wische oder tippe zum Start", play: "Wische oder tippe", paused: "Pause. Wische oder tippe, um weiterzuspielen.",
     leave: "Aufhören", leavequeue: "Warteschlange verlassen", again: "Nochmals spielen", newcode: "Neuen Code eingeben", best: n => `Rekord ${n}`,
-    crash: n => `Game over. Punkte: ${n}`, won: n => `Du hast das ganze Fenster gefüllt! Punkte: ${n}`,
+    crash: n => `Deine Punkte: ${n}`, won: n => `Du hast das ganze Fenster gefüllt! Punkte: ${n}`,
     idle: n => `Das Spiel ist zu Ende, weil du nicht gesteuert hast. Punkte: ${n}`, time: n => `Die Zeit ist um, andere warten. Punkte: ${n}`,
     disconnected: n => `Dein Handy war zu lange weg. Punkte: ${n}`, closed: n => `Der Vorhang schliesst. Punkte: ${n}`,
     left: n => `Du hast aufgehört. Punkte: ${n}`, record: "Neuer Rekord!",
@@ -33,7 +33,7 @@ const TEXTS = {
     notice: "Zum Schutz vor Missbrauch wird deine IP-Adresse 30 Tage gespeichert.", swap: "Links und rechts tauschen", connecting: "Verbinden…", lost: "Verbindung verloren. Neuer Versuch…", other: "Das Spiel ist in einem anderen Tab offen.",
   },
   fr: {
-    name: "Seulement des lettres de A à Z, des chiffres, - et _, 12 au maximum.", nickname: "Surnom (facultatif)", scores: "Meilleurs scores", thname: "Nom", thpoints: "Points", thtime: "Quand",
+    name: "Seulement des lettres de A à Z, des chiffres, - et _, 12 au maximum.", nickname: "Surnom", scores: "Meilleurs scores", thname: "Nom", thpoints: "Points", thtime: "Quand",
     code: "Entre le code affiché sur le rideau", enter: "Jouer", wrong: "Ce code n’est pas le bon. Il change toutes les quelques minutes.",
     wait: "Trop de codes erronés. Attends une minute, puis réessaie.", busycode: "Quelqu’un joue. Le code s’affichera après la partie.",
     start: "Dirige le serpent avec ton téléphone. Regarde le rideau pendant que tu joues.", go: "Jouer",
@@ -41,7 +41,7 @@ const TEXTS = {
     keystart: "Dirige le serpent avec les flèches du clavier.", keyready: "Appuie sur une flèche pour commencer", keyplay: "Dirige avec les flèches", keypaused: "Pause. Appuie sur une flèche pour continuer.",
     ready: "Glisse ou touche pour commencer", play: "Glisse ou touche", paused: "Pause. Glisse ou touche pour continuer.",
     leave: "Arrêter", leavequeue: "Quitter la file", again: "Rejouer", newcode: "Entrer un nouveau code", best: n => `Record ${n}`,
-    crash: n => `Partie terminée. Score : ${n}`, won: n => `Tu as rempli toute la fenêtre ! Score : ${n}`,
+    crash: n => `Ton score : ${n}`, won: n => `Tu as rempli toute la fenêtre ! Score : ${n}`,
     idle: n => `Partie terminée, car tu ne dirigeais plus. Score : ${n}`, time: n => `Le temps est écoulé, d’autres attendent. Score : ${n}`,
     disconnected: n => `Ton téléphone est resté absent trop longtemps. Score : ${n}`, closed: n => `Le rideau ferme. Score : ${n}`,
     left: n => `Tu as arrêté. Score : ${n}`, record: "Nouveau record !",
@@ -72,7 +72,7 @@ sign();
 // ---------------------------------------------------------------- connection
 // A laptop gets the live view and keyboard hints; a phone gets the arrows, because its player looks at the curtain.
 const laptop = matchMedia("(hover: hover) and (pointer: fine)");
-let board = null;
+let board = null, frame = null;
 laptop.addEventListener("change", () => { watch(); show(view); });
 const watch = () => { if (laptop.matches) send({ t: "watch" }); };
 
@@ -92,7 +92,8 @@ function connect() {
   s.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === "token") { store.set(m.token); watch(); }
-    if (m.t === "board") { board = m; drawBoard(); }
+    if (m.t === "board") { board = m; frame = null; drawBoard(); }
+    if (m.t === "frame") { frame = m.picture; drawBoard(); }  // the animation at the end
     if (m.t === "code") { $("problem").textContent = T[m.problem]; $("code").value = ""; $("code").focus(); }
     if (m.t === "name") { $("problem").textContent = T.name; $("name").focus(); }
     if (m.t === "scores") { scores = m.scores; drawScores(); }
@@ -127,7 +128,7 @@ function show(v) {
   const needsCode = screen === "code", newCode = screen === "over" && !v.allowed;
   on("entry", needsCode || screen === "start" || screen === "over");
   on("codebox", needsCode); $("code").required = needsCode;
-  on("namebox", !newCode); $("namelabel").textContent = T.nickname;
+  on("namebox", !newCode); $("name").required = !newCode; $("namelabel").textContent = T.nickname;
   if (!before || before.screen !== screen) $("problem").textContent = "";
   drawScores();
   on("leave", playing || screen === "queue");
@@ -159,8 +160,12 @@ function drawBoard() {
   const width = (right - left + 1) * S, height = (bottom - top + 1) * S;
   if (c.width !== width || c.height !== height) { c.width = width; c.height = height; }
   const hiddenColumns = new Set(board.hidden[0]), hiddenRows = new Set(board.hidden[1]), lit = new Map();
-  if (board.target) lit.set(board.target.join(), "#ff5a68");
-  board.snake.forEach(([x, y], i) => lit.set(x + "," + y, board.dead ? "#ff5a68" : i ? `hsl(154 ${80 - 25 * i / board.snake.length}% ${62 - 30 * i / board.snake.length}%)` : "#d2ff73"));
+  if (frame) {
+    for (let i = 0; i < 400; i++) if (frame.slice(i * 6, i * 6 + 6) !== "000000") lit.set(i % 20 + "," + Math.floor(i / 20), "#" + frame.slice(i * 6, i * 6 + 6));
+  } else {
+    if (board.target) lit.set(board.target.join(), "#ff5a68");
+    board.snake.forEach(([x, y], i) => lit.set(x + "," + y, board.dead ? "#ff5a68" : i ? `hsl(154 ${80 - 25 * i / board.snake.length}% ${62 - 30 * i / board.snake.length}%)` : "#d2ff73"));
+  }
   for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
     const px = (view.side === "behind" ? right - x : x - left) * S, py = (y - top) * S;
     const hidden = hiddenColumns.has(x) || hiddenRows.has(y), color = lit.get(x + "," + y);

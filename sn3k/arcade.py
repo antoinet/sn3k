@@ -11,7 +11,7 @@ import secrets
 import time
 from datetime import datetime
 
-from . import config, draw
+from . import animations, config, draw
 from .game import TURNS, Game, turn_for
 
 log = logging.getLogger("sn3k")
@@ -19,7 +19,8 @@ log = logging.getLogger("sn3k")
 CODE_LIFETIME = 300          # a new code every 5 minutes; the previous one stays valid for as long
 ALLOWED_FOR = 600            # how long after the last game a visitor can play again without a new code
 ADDRESS_SECONDS, ENDING_SECONDS, CODE_SECONDS = 5, 3, 5
-SCORE_SECONDS = 5
+SCORE_SECONDS = 3
+FRAME = 0.1                  # seconds per picture of an animation
 CODE_BETWEEN_GAMES = 8       # shown between games if somebody without a code is waiting
 TRIES, TRIES_ALL, TRIES_WINDOW = 5, 20, 60  # wrong codes per address, and from everybody, in this many seconds
 
@@ -131,7 +132,7 @@ class Arcade:
     def join(self, visitor):
         if visitor is self.player or visitor in self.queue or self.is_closed():
             return
-        if self.settings["need_code"] and not visitor.allowed:
+        if visitor.name is None or self.settings["need_code"] and not visitor.allowed:
             return
         visitor.allowed_until = time.monotonic() + ALLOWED_FOR
         visitor.last_result = None
@@ -358,7 +359,7 @@ class Arcade:
             reason = self.interrupted(visitor) or ("left" if self.gone(visitor) else None)
         if not reason:
             started, began = datetime.now().astimezone(), time.monotonic()
-            log.info("%s started a game", name or "Somebody")
+            log.info("%s started a game", name)
             if self.notify:
                 self.notify(name)
             reason = await self.moves(visitor, game, began)
@@ -368,12 +369,13 @@ class Arcade:
             self.write_log(entry)
             if self.visits:
                 self.visits.add("game", visitor.address, name=name, score=game.score, seconds=entry["seconds"])
-            log.info("Game over: %s, score %s, %s", name or "no nickname", game.score, reason)
+            log.info("Game over: %s, score %s, %s", name, game.score, reason)
             record = game.score > self.best
             self.best = max(self.best, game.score)
             visitor.last_result = {"score": game.score, "reason": reason, "record": record}
             visitor.allowed_until = time.monotonic() + ALLOWED_FOR
-            if name and self.highscores and self.highscores.add(name, game.score):
+            placed = bool(self.highscores) and self.highscores.add(name, game.score)
+            if placed:
                 self.send_scores()
         elif reason == "idle":
             visitor.last_result = {"score": 0, "reason": "idle", "record": False}
@@ -381,7 +383,7 @@ class Arcade:
         self.phase = "over"
         self.update()
         if started and reason != "closed":
-            await self.show_end(game, visitor.side)
+            await self.show_end(game, visitor, reason, placed)
 
     def gone(self, visitor):
         """True once the phone has been away for too long."""
@@ -427,12 +429,26 @@ class Arcade:
             due = max(due + 1 / speed, time.monotonic())
             await asyncio.sleep(due - time.monotonic())
 
-    async def show_end(self, game, side):
-        for i in range(6):
-            self.curtain.picture = draw.game(game, blink=i % 2 == 1, dead=not game.won)
-            await asyncio.sleep(0.2)
-        end = time.monotonic() + SCORE_SECONDS
-        while time.monotonic() < end and not self.must_stop():
-            self.text([str(game.score)], [draw.YELLOW], side)
+    async def show_end(self, game, visitor, reason, placed):
+        """How the game ended, without words: fireworks for a place in the high scores, otherwise a sad face."""
+        pictures = []
+        if reason == "crash":
+            pictures += animations.crash(game.snake, self.field)
+        if placed or game.won:
+            pictures += animations.fireworks(self.field)
+        elif reason == "crash":
+            pictures += animations.sad_face(self.field)
+        else:
+            pictures += [draw.game(game, blink=i // 2 % 2 == 1, dead=True) for i in range(12)]
+        score = draw.text([str(game.score)], [draw.YELLOW], self.field, visitor.side == "behind")
+        pictures += [score] * round(SCORE_SECONDS / FRAME)
+        shown = None
+        for picture in pictures:
+            if self.must_stop():
+                return
+            self.curtain.picture = picture
+            if picture != shown and visitor.channel and visitor.watching and visitor is not self.player:
+                visitor.channel.send({"t": "frame", "picture": picture.hex()})  # the live view
+            shown = picture
             self.update()
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(FRAME)

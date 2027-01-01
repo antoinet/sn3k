@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from sn3k import SIZE, config, draw
+from sn3k import SIZE, animations, config, curtain, draw
 from sn3k.highscores import Highscores, check_name
 from sn3k.game import DOWN, LEFT, RIGHT, UP, Field, Game, turn_for
 
@@ -176,6 +176,19 @@ class Text(unittest.TestCase):
         self.assertTrue(all(field.inside(c) for p in pictures for c in lit(p)))
 
 
+class Animations(unittest.TestCase):
+    def test_small_and_inside_the_window(self):
+        fields = [config.field({"hidden_columns": c, "hidden_rows": r}) for c, r in
+                  (("", ""), ("0, 9, 18-19", "8, 17-19"), ("0-6, 13-19", "0-5, 14-19"), ("1, 3, 5, 7, 9", "2, 4, 6"))]
+        for field in fields:
+            snake = [(field.right, y) for y in range(field.top, field.bottom + 1)]
+            for pictures in (animations.crash(snake, field), animations.sad_face(field), animations.fireworks(field)):
+                self.assertTrue(all(field.visible(c) for p in pictures for c in lit(p)))
+                self.assertGreater(len(set(pictures)), 3)
+                for picture in pictures:
+                    self.assertLessEqual(len(curtain.drawing(picture)), 24, "two datagrams fit into a tenth of a second")
+
+
 class Scores(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -211,16 +224,15 @@ class Scores(unittest.TestCase):
 
     def test_no_points_no_entry(self):
         self.assertFalse(self.scores.add("a", 0))
-        self.assertFalse(self.scores.add("", 5))
-        with self.assertRaises(ValueError):
-            self.scores.add("<b>", 5)
+        for name in ("", "<b>"):
+            with self.assertRaises(ValueError):
+                self.scores.add(name, 5)
         self.assertFalse(self.path.exists())
 
     def test_names(self):
-        self.assertIsNone(check_name(""))
         for good in ("a", "A-b_9", "x" * 12, "007"):
             self.assertEqual(check_name(good), good)
-        for bad in (" a", "a\n", "\u0661", "\uff21", "a.b", "a/b", "a'b", '"', "&lt;", "\u202e", "_", "x" * 13, None, 0, b"a", ["a"]):
+        for bad in ("", " a", "a\n", "\u0661", "\uff21", "a.b", "a/b", "a'b", '"', "&lt;", "\u202e", "_", "x" * 13, None, 0, b"a", ["a"]):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 check_name(bad)
 

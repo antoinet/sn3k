@@ -15,7 +15,7 @@ Anyone who sees it can open the page on a phone and steer the snake.
   behind the frame at the edge.
 - **Works from both sides.** You choose where most players stand. A player on the other side can swap left and right.
 - **Queues** players and lets a phone return to its game after a lost connection.
-- **Keeps high scores** of the 30 best players who gave a nickname. Everybody can see them on the page, also without a code.
+- **Keeps high scores** of the 30 best players. Everybody can see them on the page, also without a code.
 - **Logs** every game and, if you like, sends a **notification** to your phone when one starts.
 - **Sleeps** at night.
 
@@ -85,7 +85,7 @@ You can already play in your own network, at `http://raspberrypi.local:8001/`.
 3. In the app, subscribe to the same topic: the part after `https://ntfy.sh/`.
 4. Tap **Send a test**.
 
-Anyone who knows the topic can read the messages and send their own, so keep it to yourself. The messages say that a game has started and give the player's nickname, if there is one.
+Anyone who knows the topic can read the messages and send their own, so keep it to yourself. The messages say that a game has started and give the player's nickname.
 
 ### Put it on the internet
 
@@ -115,7 +115,7 @@ Settings and the log are in `/var/lib/sn3k` and stay as they are.
 **Codes.** A new code appears every five minutes, and the previous one stays valid for another five. After a game, the same phone can play again for ten minutes without a code.
 Five wrong codes block an address for up to a minute. The code keeps out people who cannot see the curtain. It cannot stop somebody from passing it on.
 
-**When a game ends.** Crash, 20 seconds without input, or 10 seconds without a connection. While others wait, a game lasts five minutes at most. Most of these times are on the setup page.
+**When a game ends.** After a crash, a shock wave runs over the curtain, the snake falls apart, and a sad face appears. A place in the high scores gets fireworks instead. Games end with a crash, 20 seconds without input, or 10 seconds without a connection. While others wait, a game lasts five minutes at most. Most of these times are on the setup page.
 
 **Turning the curtain off by hand.** If you turn it off in the Govee app, the game pauses and the page says so. Turn it on in the app to go on. Otherwise, it comes back at the next opening time.
 

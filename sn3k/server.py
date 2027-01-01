@@ -201,9 +201,9 @@ class Site:
 
     def handle(self, visitor, kind, message, channel, address):
         arcade = self.arcade
-        if kind in ("code", "join") and "name" in message:
+        if kind in ("code", "join"):
             try:
-                arcade.rename(visitor, check_name(message["name"]))
+                arcade.rename(visitor, check_name(message.get("name")))
             except ValueError:
                 channel.send({"t": "name", "problem": "name"})
                 return
@@ -327,10 +327,10 @@ class Site:
         await self.push("Test: notifications work.")
         return web.json_response({"error": self.notify_error} if self.notify_error else {})
 
-    def notify(self, name=None):
+    def notify(self, name):
         """Called when a game starts. Runs on its own, so a slow server cannot delay the game."""
         if self.arcade.settings["ntfy_topic"]:
-            task = asyncio.ensure_future(self.push(f"{name or 'Somebody'} started a game on your curtain."))
+            task = asyncio.ensure_future(self.push(f"{name} started a game on your curtain."))
             self.tasks.add(task)
             task.add_done_callback(self.tasks.discard)
 
