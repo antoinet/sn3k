@@ -18,7 +18,8 @@ log = logging.getLogger("sn3k.curtain")
 GROUP, SCAN_PORT, REPLY_PORT, CONTROL_PORT = "239.255.255.250", 4001, 4002, 4003
 PER_MESSAGE, MESSAGE_GAP = 12, 0.04  # packets per datagram, seconds between datagrams
 FRAME_GAP = 0.1                      # at most 10 pictures a second
-REPEAT = 1.0                         # send an unchanged picture again, because UDP can lose packets
+REPEAT = 60.0                        # send an unchanged picture again, because UDP can lose packets;
+                                     # only rarely, because the curtain dims briefly each time
 STATUS_EVERY = 10
 LOST_AFTER = 45
 
