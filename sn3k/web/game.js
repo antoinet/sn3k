@@ -1,6 +1,7 @@
 "use strict";
 const TEXTS = {
   en: {
+    name: "Use only letters from A to Z, digits, - and _, 12 at most.", nickname: "Nickname (optional)", scores: "High scores", thname: "Player", thpoints: "Points", thtime: "When",
     code: "Enter the code shown on the curtain", enter: "Play", wrong: "That code is not right. Codes change every few minutes.",
     wait: "Too many wrong codes. Wait a minute, then try again.", busycode: "Somebody is playing. The code appears after the game.",
     start: "Steer the snake with your phone. Look at the curtain while you play.", go: "Play",
@@ -16,6 +17,7 @@ const TEXTS = {
     notice: "To prevent abuse, your IP address is stored for 30 days.", swap: "Swap left and right", connecting: "Connecting…", lost: "Connection lost. Trying again…", other: "The game is open in another tab.",
   },
   de: {
+    name: "Nur Buchstaben von A bis Z, Ziffern, - und _, höchstens 12.", nickname: "Spitzname (freiwillig)", scores: "Bestenliste", thname: "Name", thpoints: "Punkte", thtime: "Wann",
     code: "Gib den Code ein, der auf dem Vorhang steht", enter: "Spielen", wrong: "Dieser Code stimmt nicht. Er wechselt alle paar Minuten.",
     wait: "Zu viele falsche Codes. Warte eine Minute und versuche es noch einmal.", busycode: "Gerade spielt jemand. Der Code erscheint nach dem Spiel.",
     start: "Steuere die Schlange mit dem Handy. Schau beim Spielen auf den Vorhang.", go: "Spielen",
@@ -31,6 +33,7 @@ const TEXTS = {
     notice: "Zum Schutz vor Missbrauch wird deine IP-Adresse 30 Tage gespeichert.", swap: "Links und rechts tauschen", connecting: "Verbinden…", lost: "Verbindung verloren. Neuer Versuch…", other: "Das Spiel ist in einem anderen Tab offen.",
   },
   fr: {
+    name: "Seulement des lettres de A à Z, des chiffres, - et _, 12 au maximum.", nickname: "Surnom (facultatif)", scores: "Meilleurs scores", thname: "Nom", thpoints: "Points", thtime: "Quand",
     code: "Entre le code affiché sur le rideau", enter: "Jouer", wrong: "Ce code n’est pas le bon. Il change toutes les quelques minutes.",
     wait: "Trop de codes erronés. Attends une minute, puis réessaie.", busycode: "Quelqu’un joue. Le code s’affichera après la partie.",
     start: "Dirige le serpent avec ton téléphone. Regarde le rideau pendant que tu joues.", go: "Jouer",
@@ -73,6 +76,7 @@ let board = null;
 laptop.addEventListener("change", () => { watch(); show(view); });
 const watch = () => { if (laptop.matches) send({ t: "watch" }); };
 
+let scores = [];
 let ws, view = null, retry = 500, timer, replaced = false;
 const store = {
   get() { try { return sessionStorage.getItem("token") || ""; } catch { return ""; } },
@@ -90,6 +94,8 @@ function connect() {
     if (m.t === "token") { store.set(m.token); watch(); }
     if (m.t === "board") { board = m; drawBoard(); }
     if (m.t === "code") { $("problem").textContent = T[m.problem]; $("code").value = ""; $("code").focus(); }
+    if (m.t === "name") { $("problem").textContent = T.name; $("name").focus(); }
+    if (m.t === "scores") { scores = m.scores; drawScores(); }
     if (m.t === "view") show(m);
   };
   s.onclose = e => {
@@ -118,8 +124,12 @@ function show(v) {
   on("board", live); pad.querySelector("svg").toggleAttribute("hidden", !!live);
   if (playing || screen === "over") { $("points").textContent = v.score; $("best").textContent = T.best(v.best); }
   if (live) drawBoard();
-  on("codeform", screen === "code");
-  on("go", screen === "start" || screen === "over");
+  const needsCode = screen === "code", newCode = screen === "over" && !v.allowed;
+  on("entry", needsCode || screen === "start" || screen === "over");
+  on("codebox", needsCode); $("code").required = needsCode;
+  on("namebox", !newCode); $("namelabel").textContent = T.nickname;
+  if (!before || before.screen !== screen) $("problem").textContent = "";
+  drawScores();
   on("leave", playing || screen === "queue");
   let text = "";
   if (!v) text = replaced ? T.other : before ? T.lost : T.connecting;
@@ -136,8 +146,8 @@ function show(v) {
     if (laptop.matches && before && before.screen === "play") $("go").focus();  // Enter plays again
   } else if (screen === "start") { text = v.busy ? T.busy : T[hint + "start"]; $("go").textContent = v.busy ? T.queue : T.go; }
   else if (screen === "code") {
-    text = v.busy ? T.busycode : T[hint + "start"]; $("codelabel").textContent = T.code; $("enter").textContent = T.enter;
-    if (!before || before.screen !== "code") { $("problem").textContent = ""; $("code").value = ""; if (laptop.matches) $("code").focus(); }
+    text = v.busy ? T.busycode : T[hint + "start"]; $("codelabel").textContent = T.code; $("go").textContent = T.enter;
+    if (!before || before.screen !== "code") { $("code").value = ""; if (laptop.matches) $("code").focus(); }
   }
   $("message").textContent = text;
 }
@@ -162,9 +172,42 @@ function drawBoard() {
 }
 const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
 
-$("codeform").onsubmit = e => { e.preventDefault(); $("problem").textContent = ""; send({ t: "code", code: $("code").value }); };
+// The server checks the nickname again; this only helps while typing.
+const cleanName = text => text.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 12);
+try { $("name").value = cleanName(localStorage.getItem("name") || ""); } catch { /* private mode */ }
+$("name").oninput = () => {
+  const clean = cleanName($("name").value);
+  $("problem").textContent = clean === $("name").value ? "" : T.name;
+  if (clean !== $("name").value) $("name").value = clean;
+};
+$("entry").onsubmit = e => {
+  e.preventDefault();
+  if (!view) return;
+  $("problem").textContent = "";
+  const name = $("name").value;
+  try { localStorage.setItem("name", name); } catch { /* private mode */ }
+  if (view.screen === "code") send({ t: "code", code: $("code").value, name });
+  else if (view.screen === "over" && !view.allowed) send({ t: "leave" });
+  else send({ t: "join", name });
+};
+
+// Names come from strangers: always textContent, never HTML.
+function drawScores() {
+  $("scores").hidden = !scores.length || !!view && view.screen === "play";
+  $("scorestitle").textContent = T.scores;
+  for (const id of ["thname", "thpoints", "thtime"]) $(id).textContent = T[id];
+  const mine = view && view.screen === "over" && view.name ? view.name.toLowerCase() : null;
+  $("scorerows").replaceChildren(...scores.map((s, i) => {
+    const row = document.createElement("tr");
+    row.classList.toggle("mine", s.name.toLowerCase() === mine);
+    for (const text of [i + 1, s.name, s.score, new Date(s.time).toLocaleString(navigator.language, { dateStyle: "short", timeStyle: "short" })]) {
+      const cell = document.createElement("td");
+      cell.textContent = text; row.append(cell);
+    }
+    return row;
+  }));
+}
 $("code").oninput = () => { $("code").value = $("code").value.replace(/\D/g, ""); };
-$("go").onclick = () => send({ t: view.screen === "over" && !view.allowed ? "leave" : "join" });
 $("leave").onclick = () => send({ t: "leave" });
 $("swap").onclick = () => send({ t: "side", side: view.side === "behind" ? "front" : "behind" });
 

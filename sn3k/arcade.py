@@ -30,6 +30,7 @@ class Visitor:
         self.side = side
         self.allowed_until = 0.0
         self.channel = None          # has send(dict); None while disconnected
+        self.name = None             # the nickname, already checked
         self.address = None          # only for the optional log of visits
         self.watching = False        # wants the live view
         self.away_since = None
@@ -42,8 +43,8 @@ class Visitor:
 
 
 class Arcade:
-    def __init__(self, settings, curtain, log_path, notify=None, rng=None, visits=None):
-        self.visits = visits
+    def __init__(self, settings, curtain, log_path, notify=None, rng=None, visits=None, highscores=None):
+        self.visits, self.highscores = visits, highscores
         self.settings, self.curtain, self.log_path = settings, curtain, log_path
         self.notify, self.rng = notify, rng or random.Random()
         self.field = config.field(settings)
@@ -60,6 +61,8 @@ class Arcade:
         self.last_input = 0.0
         self.input = asyncio.Event()
         self.best = max((g.get("score", 0) for g in self.read_log()), default=0)
+        if highscores and highscores.entries:
+            self.best = max(self.best, highscores.entries[0]["score"])
 
     # ------------------------------------------------------------ settings
     def configure(self, settings):
@@ -136,6 +139,18 @@ class Arcade:
         self.input.set()
         self.update()
 
+    def rename(self, visitor, name):
+        """Not during a game or while waiting for one."""
+        if visitor is not self.player and visitor not in self.queue:
+            visitor.name = name
+
+    def send_scores(self, visitor=None):
+        """The high scores, to one visitor or to everybody. They need no code."""
+        if self.highscores:
+            for v in [visitor] if visitor else self.visitors.values():
+                if v.channel:
+                    v.channel.send({"t": "scores", "scores": self.highscores.entries})
+
     def leave(self, visitor):
         if visitor in self.queue:
             self.queue.remove(visitor)
@@ -160,7 +175,7 @@ class Arcade:
     def view(self, v):
         """Everything a phone needs to draw its screen."""
         out = {"side": v.side, "swapped": v.side != self.settings["default_side"],
-               "notice": self.settings["log_addresses"], "best": self.best, "address": self.settings["address"]}
+               "name": v.name, "notice": self.settings["log_addresses"], "best": self.best, "address": self.settings["address"]}
         if v is self.player:
             out.update(screen="play", phase=self.phase, score=self.game.score if self.game else 0)
         elif self.in_setup() or self.is_closed():
@@ -330,6 +345,7 @@ class Arcade:
     async def play(self, visitor):
         s = self.settings
         game = self.game = Game(self.field, s["walls"], self.rng)
+        name = visitor.name
         self.player, self.phase = visitor, "ready"
         self.last_input = time.monotonic()
         reason = started = None
@@ -356,6 +372,8 @@ class Arcade:
             self.best = max(self.best, game.score)
             visitor.last_result = {"score": game.score, "reason": reason, "record": record}
             visitor.allowed_until = time.monotonic() + ALLOWED_FOR
+            if name and self.highscores and self.highscores.add(name, game.score):
+                self.send_scores()
         elif reason == "idle":
             visitor.last_result = {"score": 0, "reason": "idle", "record": False}
         self.player = self.game = None

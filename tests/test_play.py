@@ -20,6 +20,7 @@ from sn3k import arcade as arcade_module
 from sn3k import config, draw
 from sn3k.arcade import Arcade
 from sn3k.curtain import Curtain
+from sn3k.highscores import Highscores
 from sn3k.server import Site
 from sn3k.visits import Visits
 
@@ -74,6 +75,7 @@ class FakeCurtain(asyncio.DatagramProtocol):
 class Phone:
     def __init__(self, ws):
         self.ws, self.view, self.token, self.problem, self.boards = ws, {}, None, None, []
+        self.scores = None
         self.reader = asyncio.ensure_future(self.read())
 
     async def read(self):
@@ -86,7 +88,9 @@ class Phone:
                     self.token = m["token"]
                 elif m["t"] == "board":
                     self.boards.append(m)
-                elif m["t"] == "code":
+                elif m["t"] == "scores":
+                    self.scores = m["scores"]
+                elif m["t"] in ("code", "name"):
                     self.problem = m["problem"]
 
     async def send(self, **message):
@@ -117,7 +121,8 @@ class Play(unittest.IsolatedAsyncioTestCase):
         settings = config.check({**ALWAYS, **settings})
         self.curtain = Curtain("127.0.0.1", settings["brightness"])
         self.arcade = Arcade(settings, self.curtain, self.data / "games.jsonl",
-                             visits=Visits(self.data / "visits.jsonl", settings["log_addresses"]))
+                             visits=Visits(self.data / "visits.jsonl", settings["log_addresses"]),
+                             highscores=Highscores(self.data / "highscores.json"))
         self.site = Site(self.arcade, self.data / "config.json")
         self.arcade.notify = self.site.notify
         await self.curtain.open()
@@ -407,6 +412,54 @@ class Play(unittest.IsolatedAsyncioTestCase):
         async with self.client.post(private + "/setup/save", json={"hidden_columns": "10,9", "brightness": 30}) as r:
             self.assertEqual((await r.json())["settings"]["hidden_columns"], "9-10")
         self.assertEqual(config.load(self.data / "config.json")["brightness"], 30)
+
+    async def play_to_the_end(self, phone, points):
+        await phone.until(phase="ready")
+        await phone.send(t="turn", d="up")
+        await phone.until(phase="play")
+        self.arcade.game.score = points
+        await phone.until(screen="over")
+
+    async def test_high_scores(self):
+        await self.start()
+        watcher, phone = await self.phone(), await self.phone()
+        await phone.until(screen="code")
+        self.assertEqual(watcher.scores, [])
+        await phone.send(t="code", code=self.arcade.codes[0], name="Ada_1")
+        await self.play_to_the_end(phone, 7)
+        self.assertEqual([(s["name"], s["score"]) for s in phone.scores], [("Ada_1", 7)])
+        await asyncio.sleep(0.1)
+        self.assertEqual(watcher.scores, phone.scores, "visible without a code")
+        self.assertEqual(watcher.view["screen"], "code")
+        await phone.send(t="join", name="")
+        await self.play_to_the_end(phone, 9)
+        self.assertEqual(len(self.arcade.highscores.entries), 1, "no nickname, no entry")
+        await watcher.send(t="join", name="Eve")
+        await asyncio.sleep(0.2)
+        self.assertEqual(watcher.view["screen"], "code", "a nickname does not replace the code")
+        self.assertEqual(Highscores(self.data / "highscores.json").entries, phone.scores)
+        for body, status in (({"name": ["Ada_1"]}, 404), ({}, 404), ({"name": "ada_1"}, 200)):
+            async with self.client.post(self.urls[1] + "/setup/remove", json=body) as r:
+                self.assertEqual(r.status, status)
+        async with self.client.post(self.urls[0] + "/setup/remove", json={"name": "x"}) as r:
+            self.assertEqual(r.status, 404, "not on the public site")
+        await asyncio.sleep(0.1)
+        self.assertEqual(watcher.scores, [])
+
+    async def test_bad_nicknames_do_not_start_a_game(self):
+        await self.start()
+        phone = await self.phone()
+        await phone.until(screen="code")
+        for name in ("<b>x</b>", "a b", "x" * 13, "\u00e4", "\u0430dmin", "a\n", "a\0", "---", None, 5, ["a"], {"a": 1}, True):
+            phone.problem = None
+            await phone.send(t="code", code=self.arcade.codes[0], name=name)
+            await asyncio.sleep(0.06)
+            self.assertEqual((phone.problem, phone.view["screen"]), ("name", "code"), repr(name))
+        await phone.send(t="code", code=self.arcade.codes[0], name="ok")
+        await phone.until(screen="play")
+        await phone.send(t="join", name="other")  # no renaming during a game
+        await asyncio.sleep(0.1)
+        self.assertEqual(self.arcade.player.name, "ok")
 
     async def test_other_sites_cannot_connect(self):
         await self.start()

@@ -15,6 +15,7 @@ Anyone who sees it can open the page on a phone and steer the snake.
   behind the frame at the edge.
 - **Works from both sides.** You choose where most players stand. A player on the other side can swap left and right.
 - **Queues** players and lets a phone return to its game after a lost connection.
+- **Keeps high scores** of the 30 best players who gave a nickname. Everybody can see them on the page, also without a code.
 - **Logs** every game and, if you like, sends a **notification** to your phone when one starts.
 - **Sleeps** at night.
 
@@ -120,13 +121,17 @@ Five wrong codes block an address for up to a minute. The code keeps out people 
 
 **Pictures from the Govee app** are replaced as long as this program runs. Stop it with `sudo systemctl stop sn3k`, which also turns the curtain off.
 
+**High scores.** One entry per nickname, with the best result; upper and lower case count as the same. In a tie, the newer score is ahead. Nicknames may have up to 12 letters
+from A to Z, digits, `-` and `_`; the server refuses anything else. Nobody checks who is behind a nickname. Remove unsuitable ones on the setup page. The list is in
+`/var/lib/sn3k/highscores.json`.
+
 **Log.** One line per game in `/var/lib/sn3k/games.jsonl`:
 
 ```json
 {"start": "2027-01-01T18:04:11+01:00", "seconds": 73, "score": 12, "end": "crash", "side": "behind"}
 ```
 
-**Privacy.** By default, the program stores no addresses, names or cookies. It keeps visitors' addresses in memory only to limit wrong codes and connections. Cloudflare carries the traffic and sees
+**Privacy.** By default, the program stores no addresses or cookies, and only the nicknames that players enter for the high scores. It keeps visitors' addresses in memory only to limit wrong codes and connections. Cloudflare carries the traffic and sees
 the addresses.
 
 **Log of visitors' addresses.** Off by default; switch it on under *Visitors* on the setup page. Visits, wrong codes and finished games then go to
@@ -150,6 +155,7 @@ Raspberry Pi updated, and use the guest network for it only if the curtain is in
 | `sn3k/curtain.py` | the curtain's network protocol ([explained here](https://github.com/antoinet/H70BC/blob/main/docs/pictures-and-animations.md)) |
 | `sn3k/server.py` | the two websites and the notifications |
 | `sn3k/config.py` | settings |
+| `sn3k/highscores.py` | the high scores and the check of nicknames |
 | `sn3k/visits.py` | the optional log of addresses |
 | `sn3k/web/` | the pages |
 

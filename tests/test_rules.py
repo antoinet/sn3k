@@ -1,9 +1,13 @@
 """Game rules, settings and text layout."""
+import json
 import random
+import tempfile
 import unittest
 from datetime import datetime
+from pathlib import Path
 
 from sn3k import SIZE, config, draw
+from sn3k.highscores import Highscores, check_name
 from sn3k.game import DOWN, LEFT, RIGHT, UP, Field, Game, turn_for
 
 WINDOW = {"hidden_columns": "0-1, 9-10, 18-19", "hidden_rows": "0, 9-10, 19"}
@@ -170,6 +174,65 @@ class Text(unittest.TestCase):
         pictures = {draw.text(["A-LONG-NAME"], [draw.MINT], field, False, None, t) for t in range(90)}
         self.assertGreater(len(pictures), 60)
         self.assertTrue(all(field.inside(c) for p in pictures for c in lit(p)))
+
+
+class Scores(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "highscores.json"
+        self.scores = Highscores(self.path)
+
+    def order(self):
+        again = Highscores(self.path).entries
+        self.assertEqual(again, self.scores.entries, "reading the file keeps the order")
+        return [(e["name"], e["score"]) for e in again]
+
+    def test_newer_wins_a_tie(self):
+        for name, score in (("a", 5), ("b", 5), ("c", 9), ("d", 5)):
+            self.assertTrue(self.scores.add(name, score))
+        self.assertEqual(self.order(), [("c", 9), ("d", 5), ("b", 5), ("a", 5)])
+        self.assertTrue(self.scores.add("A", 5), "also against the own score")
+        self.assertEqual(self.order(), [("c", 9), ("A", 5), ("d", 5), ("b", 5)])
+
+    def test_one_entry_per_player(self):
+        self.scores.add("Ada", 5)
+        self.assertFalse(self.scores.add("ADA", 4))
+        self.assertTrue(self.scores.add("ada", 6))
+        self.assertEqual(self.order(), [("ada", 6)])
+
+    def test_thirty_at_most(self):
+        for i in range(30):
+            self.scores.add(f"p{i}", 10 + i)
+        self.assertFalse(self.scores.add("low", 9))
+        self.assertTrue(self.scores.add("tie", 10))
+        names = [name for name, _ in self.order()]
+        self.assertEqual((len(names), names[-1], "p0" in names), (30, "tie", False))
+
+    def test_no_points_no_entry(self):
+        self.assertFalse(self.scores.add("a", 0))
+        self.assertFalse(self.scores.add("", 5))
+        with self.assertRaises(ValueError):
+            self.scores.add("<b>", 5)
+        self.assertFalse(self.path.exists())
+
+    def test_names(self):
+        self.assertIsNone(check_name(""))
+        for good in ("a", "A-b_9", "x" * 12, "007"):
+            self.assertEqual(check_name(good), good)
+        for bad in (" a", "a\n", "\u0661", "\uff21", "a.b", "a/b", "a'b", '"', "&lt;", "\u202e", "_", "x" * 13, None, 0, b"a", ["a"]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                check_name(bad)
+
+    def test_damaged_file(self):
+        good = {"name": "ok", "score": 3, "time": "2027-01-01T18:00:00+01:00"}
+        bad = [{**good, "name": "<script>"}, {**good, "score": "9"}, {**good, "score": True}, {**good, "time": "x"}, {**good, "time": "2027-01-01"},
+               {**good, "score": 9999}, {"name": "x"}, 5, None]
+        self.path.write_text(json.dumps([*bad, good]))
+        self.assertEqual(Highscores(self.path).entries, [good])
+        for text in ("{", "5", "{}", "null"):
+            self.path.write_text(text)
+            self.assertEqual(Highscores(self.path).entries, [])
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const FIELDS = ["address", "brightness", "hidden_columns", "hidden_rows", "default_side", "walls", "start_speed", "top_speed", "need_code",
   "idle_seconds", "reconnect_seconds", "max_game_seconds", "open_from", "open_until", "ntfy_topic", "curtain_ip", "log_addresses", "show_address"];
 const ENDS = { crash: "crashed", won: "won", idle: "no input", time: "time was up", disconnected: "phone gone", closed: "curtain closed", left: "stopped" };
-let picture = "", loaded = false, showing = null;
+let shownScores = "[]", picture = "", loaded = false, showing = null;
 
 async function post(path, data) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}) });
@@ -100,6 +100,17 @@ async function refresh() {
     picture = s.picture; draw();
     table("games", s.games.map(n => [when(n.start), `${n.seconds} s`, n.score, ENDS[n.end] || n.end]));
     table("visits", s.visits.map(n => [when(n.time), n.address, n.event === "game" ? `game, score ${n.score}` : n.event]));
+    $("scoresection").hidden = !s.scores.length;
+    if (JSON.stringify(s.scores) !== shownScores) {  // redraw only on changes, so that a button is not replaced under the finger
+      shownScores = JSON.stringify(s.scores);
+      table("scorelist", s.scores.map(n => [n.name, n.score, when(n.time), ""]));
+      [...$("scorelist").rows].forEach((row, i) => {
+        const button = document.createElement("button"), name = s.scores[i].name;
+        button.type = "button"; button.textContent = "Remove"; button.setAttribute("aria-label", "Remove " + name);
+        button.onclick = () => { if (confirm(`Remove ${name} from the high scores?`)) post("setup/remove", { name }); };
+        row.lastChild.append(button);
+      });
+    }
     $("visittable").hidden = !s.visits.length;
   } catch { $("status").textContent = "No connection to the game program."; }
   setTimeout(refresh, 300);

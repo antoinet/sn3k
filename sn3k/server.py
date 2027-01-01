@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from aiohttp import ClientError, ClientSession, ClientTimeout, WSMsgType, web
 
 from . import config, draw
+from .highscores import check_name
 
 log = logging.getLogger("sn3k.web")
 WEB = Path(__file__).parent / "web"
@@ -160,6 +161,7 @@ class Site:
                     visitor = self.arcade.connect(str(message.get("token", "")), channel)
                     self.visit(visitor, full_address(request))
                     channel.send({"t": "token", "token": visitor.token})
+                    self.arcade.send_scores(visitor)
                     self.arcade.update()
                 else:
                     self.handle(visitor, kind, message, channel, address)
@@ -183,6 +185,12 @@ class Site:
 
     def handle(self, visitor, kind, message, channel, address):
         arcade = self.arcade
+        if kind in ("code", "join") and "name" in message:
+            try:
+                arcade.rename(visitor, check_name(message["name"]))
+            except ValueError:
+                channel.send({"t": "name", "problem": "name"})
+                return
         if kind == "turn":
             arcade.turn(visitor, str(message.get("d")))
         elif kind == "code":
@@ -224,6 +232,7 @@ class Site:
         app.router.add_get("/setup/state", self.state)
         app.router.add_post("/setup/save", self.save)
         app.router.add_post("/setup/pattern", self.pattern)
+        app.router.add_post("/setup/remove", self.remove_score)
         app.router.add_post("/setup/topic", self.topic)
         app.router.add_post("/setup/notify", self.test_notification)
         return app
@@ -248,6 +257,7 @@ class Site:
                         "simulated": curtain.simulate},
             "code": a.codes[0], "visitors": sum(v.channel is not None for v in a.visitors.values()),
             "queue": len(a.queue), "best": a.best, "games": a.read_log(20)[::-1], "notify_error": self.notify_error,
+            "scores": a.highscores.entries if a.highscores else [],
             "visits": list(a.visits.last)[::-1] if a.visits else [],
         })
 
@@ -279,6 +289,14 @@ class Site:
             arcade.setup_picture = draw.text(draw.address_pages(trial["address"], field, mirrored)[0],
                                              [draw.MINT, draw.MINT], field, mirrored)
         arcade.setup_until = time.monotonic() + 5 if kind in ("zones", "text") else 0
+        return web.json_response({})
+
+    async def remove_score(self, request):
+        """For nicknames that should not be public."""
+        name = (await self.body(request)).get("name")
+        if not self.arcade.highscores or not self.arcade.highscores.remove(name):
+            return web.json_response({"error": "No such entry."}, status=404)
+        self.arcade.send_scores()
         return web.json_response({})
 
     async def topic(self, request):

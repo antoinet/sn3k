@@ -10,6 +10,7 @@ from aiohttp import web
 from . import config
 from .arcade import Arcade
 from .curtain import REPLY_PORT, Curtain
+from .highscores import Highscores
 from .server import Site
 from .visits import Visits
 
@@ -29,7 +30,8 @@ async def serve(args):
     settings = config.load(args.data / "config.json")
     curtain = Curtain(settings["curtain_ip"], settings["brightness"], args.simulate)
     visits = Visits(args.data / "visits.jsonl", settings["log_addresses"])
-    arcade = Arcade(settings, curtain, args.data / "games.jsonl", visits=visits)
+    arcade = Arcade(settings, curtain, args.data / "games.jsonl", visits=visits,
+                    highscores=Highscores(args.data / "highscores.json"))
     site = Site(arcade, args.data / "config.json")
     arcade.notify = site.notify
     try:
