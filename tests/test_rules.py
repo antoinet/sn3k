@@ -143,7 +143,8 @@ class Text(unittest.TestCase):
             self.assertEqual(draw.address_pages("sn3k.ch", window, mirrored), [["SN", "3K"], [".CH"]])
             self.assertEqual(draw.address_pages("sn3k.ch", narrow, mirrored), [["SN3K", ".CH"]])
             self.assertEqual(draw.address_pages("sn3k.ch", tall, mirrored), [["SN3K", ".CH"]])
-            self.assertEqual(draw.address_pages("ab.ch", window, mirrored), [["AB"], [".CH"]])
+            self.assertEqual(draw.address_pages("ab.ch", window, mirrored), [["AB", ".CH"]])
+            self.assertEqual(draw.address_pages("ab.com", window, mirrored), [["AB"], [".COM"]])
             self.assertEqual(draw.code_lines("0826", window, mirrored), ["08", "26"])
             self.assertEqual(draw.code_lines("0826", tall, mirrored), ["CODE", "0826"])
 
