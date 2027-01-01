@@ -55,6 +55,8 @@ class Canvas:
 def glyph(char, small):
     """(width, dots) of a letter; unknown ones become a gap."""
     char = char.upper()
+    if char == "." and not small:
+        return 1, ((0, 5), (0, 6))  # narrow, so that ".C" leaves a gap in a pane of eight columns
     if small:
         rows = SMALL.get(char, "00000")
         dots = [(x, y) for y, row in enumerate(rows) for x in range(3) if int(row) >> (2 - x) & 1]
@@ -71,7 +73,7 @@ def glyph(char, small):
 def place(sizes, visible):
     """Positions for things in a row, each fully visible, with a gap between them. None if they do not fit.
 
-    Prefers the arrangement that is closest together, then the most central one.
+    Prefers the arrangement that is closest together, then the most central one, and centres it in each window pane.
     """
     visible, best = sorted(visible), None
     shown = set(visible)
@@ -90,7 +92,26 @@ def place(sizes, visible):
             rank = (end - positions[0], abs((positions[0] + end) / 2 - middle))
             if best is None or rank < best[0]:
                 best = (rank, positions)
-    return best and best[1]
+    return best and spread(best[1], sizes, visible, middle)
+
+
+def spread(positions, sizes, visible, middle):
+    """Centre the things within each window pane, away from the hidden bars between the panes."""
+    out = []
+    while positions:
+        first = last = positions[0]  # the pane around the next thing
+        while first - 1 in visible:
+            first -= 1
+        while last + 1 in visible:
+            last += 1
+        count = sum(p <= last for p in positions)
+        length = positions[count - 1] + sizes[count - 1] - positions[0]
+        spare = last - first + 1 - length
+        # An odd spare place goes on the side of the bar.
+        shift = first + (spare // 2 if first + last <= 2 * middle else (spare + 1) // 2) - positions[0]
+        out += [p + shift for p in positions[:count]]
+        positions, sizes = positions[count:], sizes[count:]
+    return out
 
 
 def text(lines, colors, field, mirrored, fallback=None, tick=0):

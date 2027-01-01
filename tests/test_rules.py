@@ -147,6 +147,17 @@ class Text(unittest.TestCase):
             self.assertEqual(draw.code_lines("0826", window, mirrored), ["08", "26"])
             self.assertEqual(draw.code_lines("0826", tall, mirrored), ["CODE", "0826"])
 
+    def test_centred_in_each_pane(self):
+        field = config.field({"hidden_columns": "0, 9, 18-19", "hidden_rows": "8, 17-19"})  # four panes of 8 by 8
+        for mirrored in (False, True):
+            cells = lit(draw.text(["SN", "3K"], [draw.MINT, draw.MINT], field, mirrored))
+            for columns in (range(1, 9), range(10, 18)):
+                xs = [x for x, _ in cells if x in columns]
+                outer, bar = (min(xs) - 1, 8 - max(xs)) if columns[0] == 1 else (17 - max(xs), min(xs) - 10)
+                self.assertEqual((outer, bar), (1, 2))
+            self.assertEqual({y for _, y in cells}, set(range(0, 7)) | set(range(10, 17)), "a free row on both sides of the bar")
+            self.assertFalse({x for x, _ in lit(draw.text([".CH"], [draw.MINT], field, mirrored))} & {8, 10})
+
     def test_mirrored_is_the_same_text_from_behind(self):
         field = config.field({"hidden_columns": "0-2, 9", "hidden_rows": ""})
         flipped = config.field({"hidden_columns": "10, 17-19", "hidden_rows": ""})
