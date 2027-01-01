@@ -1,3 +1,7 @@
 __pycache__/
 .venv/
 /data/
+/esp32/secrets.py
+/relay/node_modules/
+/relay/.wrangler/
+/relay/.dev.vars
