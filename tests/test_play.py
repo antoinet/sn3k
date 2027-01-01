@@ -70,7 +70,7 @@ class FakeCurtain(asyncio.DatagramProtocol):
 
 class Phone:
     def __init__(self, ws):
-        self.ws, self.view, self.token, self.problem = ws, {}, None, None
+        self.ws, self.view, self.token, self.problem, self.boards = ws, {}, None, None, []
         self.reader = asyncio.ensure_future(self.read())
 
     async def read(self):
@@ -81,6 +81,8 @@ class Phone:
                     self.view = m
                 elif m["t"] == "token":
                     self.token = m["token"]
+                elif m["t"] == "board":
+                    self.boards.append(m)
                 elif m["t"] == "code":
                     self.problem = m["problem"]
 
@@ -281,6 +283,21 @@ class Play(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second.view["phase"], "ready")
         await second.send(t="leave")
         await second.until(screen="start")
+
+    async def test_live_view_is_for_the_player_only(self):
+        await self.start(hidden_columns="0, 9, 18-19")
+        player, other = await self.phone(), await self.phone()
+        await player.send(t="watch")
+        await other.send(t="watch")
+        await self.enter(player)
+        await player.until(phase="ready")
+        await player.send(t="turn", d="up")
+        await player.until(screen="over")
+        self.assertEqual(other.boards, [])
+        self.assertEqual(player.boards[0]["edges"], [1, 17, 0, 19])
+        self.assertEqual([b["dead"] for b in player.boards[-2:]], [False, True])
+        heads = [b["snake"][0][1] for b in player.boards[1:-1]]
+        self.assertEqual(heads, list(range(heads[0], -1, -1)), "every step arrives")
 
     async def test_side_can_be_switched(self):
         await self.start(start_speed=1.0, top_speed=1.0)

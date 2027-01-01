@@ -30,6 +30,7 @@ class Visitor:
         self.side = side
         self.allowed_until = 0.0
         self.channel = None          # has send(dict); None while disconnected
+        self.watching = False        # wants the live view
         self.away_since = None
         self.last_result = None      # {"score": 3, "reason": "crash"} after a game
         self.sent = None
@@ -102,6 +103,7 @@ class Arcade:
             visitor = Visitor(self.settings["default_side"])
             self.visitors[visitor.token] = visitor
         old, visitor.channel, visitor.sent, visitor.away_since = visitor.channel, channel, None, None
+        visitor.watching = False
         if old:
             old.replaced()
         self.input.set()
@@ -178,6 +180,18 @@ class Arcade:
                 if view != v.sent:
                     v.sent = view
                     v.channel.send({"t": "view", **view})
+
+    def watch(self, visitor):
+        visitor.watching = True
+        self.send_board()
+
+    def send_board(self, dead=False):
+        """The live view. Only the player gets it: the curtain is the place to watch others."""
+        v, game, f = self.player, self.game, self.field
+        if v and game and v.channel and v.watching:
+            v.channel.send({"t": "board", "snake": list(game.snake), "target": game.target, "dead": dead,
+                            "edges": [f.left, f.right, f.top, f.bottom],
+                            "hidden": [sorted(f.hidden_columns), sorted(f.hidden_rows)]})
 
     # ------------------------------------------------------------ log
     def read_log(self, last=None):
@@ -300,6 +314,7 @@ class Arcade:
         self.player, self.phase = visitor, "ready"
         self.last_input = time.monotonic()
         reason = started = None
+        self.send_board()
         # The snake blinks until the first turn.
         while not game.heading and not reason:
             self.update()
@@ -362,6 +377,7 @@ class Arcade:
             if self.queue and time.monotonic() - began > s["max_game_seconds"]:
                 return "time"
             result = game.step()
+            self.send_board(dead=result == "over" and not game.won)
             if result == "over":
                 return "won" if game.won else "crash"
             self.curtain.picture = draw.game(game)

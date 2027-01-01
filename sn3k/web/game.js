@@ -5,6 +5,7 @@ const TEXTS = {
     wait: "Too many wrong codes. Wait a minute, then try again.", busycode: "Somebody is playing. The code appears after the game.",
     start: "Steer the snake with your phone. Look at the curtain while you play.", go: "Play",
     busy: "Somebody is playing. You can queue up.", queue: "Queue up", next: "You are next.", place: n => `${n} players before you.`,
+    keystart: "Steer the snake with the arrow keys.", keyready: "Press an arrow key to start", keyplay: "Steer with the arrow keys", keypaused: "Paused. Press an arrow key to go on.",
     ready: "Swipe or tap to start", play: "Swipe or tap", paused: "Paused. Swipe or tap to go on.",
     leave: "Stop", leavequeue: "Leave the queue", again: "Play again", newcode: "Enter a new code", best: n => `Best ${n}`,
     crash: n => `Game over. Your score: ${n}`, won: n => `You filled the whole window! Your score: ${n}`,
@@ -19,6 +20,7 @@ const TEXTS = {
     wait: "Zu viele falsche Codes. Warte eine Minute und versuche es noch einmal.", busycode: "Gerade spielt jemand. Der Code erscheint nach dem Spiel.",
     start: "Steuere die Schlange mit dem Handy. Schau beim Spielen auf den Vorhang.", go: "Spielen",
     busy: "Gerade spielt jemand. Du kannst dich anstellen.", queue: "Anstellen", next: "Du bist als Nächstes dran.", place: n => `Noch ${n} vor dir.`,
+    keystart: "Steuere die Schlange mit den Pfeiltasten.", keyready: "Drücke eine Pfeiltaste zum Start", keyplay: "Steuere mit den Pfeiltasten", keypaused: "Pause. Drücke eine Pfeiltaste, um weiterzuspielen.",
     ready: "Wische oder tippe zum Start", play: "Wische oder tippe", paused: "Pause. Wische oder tippe, um weiterzuspielen.",
     leave: "Aufhören", leavequeue: "Warteschlange verlassen", again: "Nochmals spielen", newcode: "Neuen Code eingeben", best: n => `Rekord ${n}`,
     crash: n => `Game over. Punkte: ${n}`, won: n => `Du hast das ganze Fenster gefüllt! Punkte: ${n}`,
@@ -33,6 +35,7 @@ const TEXTS = {
     wait: "Trop de codes erronés. Attends une minute, puis réessaie.", busycode: "Quelqu’un joue. Le code s’affichera après la partie.",
     start: "Dirige le serpent avec ton téléphone. Regarde le rideau pendant que tu joues.", go: "Jouer",
     busy: "Quelqu’un joue. Tu peux attendre ton tour.", queue: "Attendre mon tour", next: "C’est bientôt à toi.", place: n => `${n} personnes avant toi.`,
+    keystart: "Dirige le serpent avec les flèches du clavier.", keyready: "Appuie sur une flèche pour commencer", keyplay: "Dirige avec les flèches", keypaused: "Pause. Appuie sur une flèche pour continuer.",
     ready: "Glisse ou touche pour commencer", play: "Glisse ou touche", paused: "Pause. Glisse ou touche pour continuer.",
     leave: "Arrêter", leavequeue: "Quitter la file", again: "Rejouer", newcode: "Entrer un nouveau code", best: n => `Record ${n}`,
     crash: n => `Partie terminée. Score : ${n}`, won: n => `Tu as rempli toute la fenêtre ! Score : ${n}`,
@@ -44,7 +47,7 @@ const TEXTS = {
   },
 };
 const lang = (navigator.languages || [navigator.language]).map(l => l.slice(0, 2)).find(l => TEXTS[l]) || "en";
-const T = TEXTS[lang], $ = id => document.getElementById(id);
+const T = TEXTS[lang], $ = id => document.getElementById(id), pad = $("pad");
 document.documentElement.lang = lang;
 
 // The name in LED dots, in the same letters as on the curtain.
@@ -64,6 +67,12 @@ function sign() {
 sign();
 
 // ---------------------------------------------------------------- connection
+// A laptop gets the live view and keyboard hints; a phone gets the arrows, because its player looks at the curtain.
+const laptop = matchMedia("(hover: hover) and (pointer: fine)");
+let board = null;
+laptop.addEventListener("change", () => { watch(); show(view); });
+const watch = () => { if (laptop.matches) send({ t: "watch" }); };
+
 let ws, view = null, retry = 500, timer, replaced = false;
 const store = {
   get() { try { return sessionStorage.getItem("token") || ""; } catch { return ""; } },
@@ -78,7 +87,8 @@ function connect() {
   s.onopen = () => { retry = 500; s.send(JSON.stringify({ t: "hello", token: store.get() })); };
   s.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.t === "token") store.set(m.token);
+    if (m.t === "token") { store.set(m.token); watch(); }
+    if (m.t === "board") { board = m; drawBoard(); }
     if (m.t === "code") { $("problem").textContent = T[m.problem]; $("code").value = ""; $("code").focus(); }
     if (m.t === "view") show(m);
   };
@@ -101,16 +111,19 @@ function show(v) {
   const before = view; view = v;
   const on = (id, visible) => { $(id).hidden = !visible; };
   const screen = v ? v.screen : "none", playing = screen === "play";
-  document.body.classList.toggle("playing", playing);
-  on("score", playing); on("pad", playing); on("swap", playing);
+  const live = laptop.matches && board && (playing || screen === "over"), hint = laptop.matches ? "key" : "";
+  document.body.classList.toggle("playing", playing || live);
+  on("score", playing || live); on("pad", playing || live); on("swap", playing);
+  on("board", live); pad.querySelector("svg").toggleAttribute("hidden", !!live);
+  if (playing || screen === "over") { $("points").textContent = v.score; $("best").textContent = T.best(v.best); }
+  if (live) drawBoard();
   on("codeform", screen === "code");
   on("go", screen === "start" || screen === "over");
   on("leave", playing || screen === "queue");
   let text = "";
   if (!v) text = replaced ? T.other : before ? T.lost : T.connecting;
   else if (playing) {
-    text = T[v.phase] || "";
-    $("points").textContent = v.score; $("best").textContent = T.best(v.best);
+    text = T[hint + v.phase] || "";
     $("swap").textContent = T.swap; $("swap").setAttribute("aria-pressed", v.swapped);
     $("leave").textContent = T.leave;
     if (before && before.screen !== "play") { buzz(60); $("pad").focus({ preventScroll: true }); }
@@ -119,12 +132,32 @@ function show(v) {
   else if (screen === "queue") { text = v.place === 1 ? T.next : T.place(v.place); $("leave").textContent = T.leavequeue; }
   else if (screen === "over") {
     text = (v.record ? T.record + " " : "") + T[v.reason](v.score); $("go").textContent = v.allowed ? T.again : T.newcode;
-  } else if (screen === "start") { text = v.busy ? T.busy : T.start; $("go").textContent = v.busy ? T.queue : T.go; }
+    if (laptop.matches && before && before.screen === "play") $("go").focus();  // Enter plays again
+  } else if (screen === "start") { text = v.busy ? T.busy : T[hint + "start"]; $("go").textContent = v.busy ? T.queue : T.go; }
   else if (screen === "code") {
-    text = v.busy ? T.busycode : T.start; $("codelabel").textContent = T.code; $("enter").textContent = T.enter;
-    if (!before || before.screen !== "code") { $("problem").textContent = ""; $("code").value = ""; }
+    text = v.busy ? T.busycode : T[hint + "start"]; $("codelabel").textContent = T.code; $("enter").textContent = T.enter;
+    if (!before || before.screen !== "code") { $("problem").textContent = ""; $("code").value = ""; if (laptop.matches) $("code").focus(); }
   }
   $("message").textContent = text;
+}
+
+// The field as the player sees it. Hidden places are window bars; the snake shines through a little.
+function drawBoard() {
+  if (!board || !view) return;
+  const S = 40, [left, right, top, bottom] = board.edges, c = $("board"), g = c.getContext("2d");
+  const width = (right - left + 1) * S, height = (bottom - top + 1) * S;
+  if (c.width !== width || c.height !== height) { c.width = width; c.height = height; }
+  const hiddenColumns = new Set(board.hidden[0]), hiddenRows = new Set(board.hidden[1]), lit = new Map();
+  if (board.target) lit.set(board.target.join(), "#ff5a68");
+  board.snake.forEach(([x, y], i) => lit.set(x + "," + y, board.dead ? "#ff5a68" : i ? `hsl(154 ${80 - 25 * i / board.snake.length}% ${62 - 30 * i / board.snake.length}%)` : "#d2ff73"));
+  for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+    const px = (view.side === "behind" ? right - x : x - left) * S, py = (y - top) * S;
+    const hidden = hiddenColumns.has(x) || hiddenRows.has(y), color = lit.get(x + "," + y);
+    g.globalAlpha = 1; g.fillStyle = hidden ? "#46529f" : "#10163a"; g.fillRect(px, py, S, S);
+    if (hidden && !color) continue;
+    g.globalAlpha = hidden ? .45 : 1; g.fillStyle = color || "#252f6b";
+    g.beginPath(); g.arc(px + S / 2, py + S / 2, S * (color ? .4 : .22), 0, 7); g.fill();
+  }
 }
 const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
 
@@ -140,7 +173,7 @@ function steer(d) {
   send({ t: "turn", d }); buzz(8);
   for (const id of ["up", "down", "left", "right"]) $(id).classList.toggle("lit", id === d);
 }
-const pad = $("pad"), SWIPE = 18;
+const SWIPE = 18;
 let from = null, swiped = false;
 const direction = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "right" : "left" : dy > 0 ? "down" : "up";
 pad.addEventListener("pointerdown", e => {
@@ -158,7 +191,7 @@ pad.addEventListener("pointermove", e => {
 pad.addEventListener("pointerup", e => {
   if (!from || e.pointerId !== from.id) return;
   if (!swiped) {
-    const r = pad.querySelector("svg").getBoundingClientRect();
+    const r = pad.getBoundingClientRect();
     steer(direction(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2));
   }
   from = null;

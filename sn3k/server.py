@@ -178,6 +178,8 @@ class Site:
         elif kind == "join":
             arcade.join(visitor)
             arcade.update()
+        elif kind == "watch":
+            arcade.watch(visitor)
         elif kind == "side":
             arcade.choose_side(visitor, message.get("side"))
         elif kind == "leave":

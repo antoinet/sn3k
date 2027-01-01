@@ -17,6 +17,8 @@ Anyone who sees it can open the page on a phone and steer the snake.
 - **Logs** every game and, if you like, sends a **notification** to your phone when one starts.
 - **Sleeps** at night.
 
+On a laptop, the page shows a live view of the game, and the arrow keys steer. Phones show only the controls, because the curtain is the screen.
+
 The page is available in English, German and French, depending on the phone.
 
 ## How it works
@@ -26,7 +28,7 @@ phone ── internet ── Cloudflare ══ tunnel ══ Raspberry Pi ──
                                              the game runs here
 ```
 
-The Raspberry Pi opens the tunnel from the inside, so the router needs no open port. Phones send only turns. The game itself runs on the Raspberry Pi, which sends up to
+The Raspberry Pi opens the tunnel from the inside, so the router needs no open port. Phones send only turns, and laptops also receive the live view. The game itself runs on the Raspberry Pi, which sends up to
 ten pictures a second to the curtain.
 
 | Port | What | Who can reach it |
